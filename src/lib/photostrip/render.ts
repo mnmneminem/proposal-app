@@ -1,6 +1,7 @@
 "use client";
 
 export type StripPreset = "classic" | "romantic" | "analog";
+export type StripColorMode = "monochrome" | "color";
 export type StripPhoto = { id: string; poseNumber: number; participantId: string };
 export type StripPerson = { id: string; role: "creator" | "partner"; nickname: string };
 
@@ -8,6 +9,7 @@ type PresetSettings = {
   paper: string;
   ink: string;
   filter: string;
+  colorFilter: string;
   grain: number;
   vignette: number;
   gutter: number;
@@ -15,10 +17,15 @@ type PresetSettings = {
 };
 
 const presets: Record<StripPreset, PresetSettings> = {
-  classic: { paper: "#fffaf3", ink: "#201d1b", filter: "grayscale(1) contrast(1.05)", grain: 0.02, vignette: 0.08, gutter: 22, caption: "A CLASSIC LITTLE MEMORY" },
-  romantic: { paper: "#fff4ef", ink: "#704144", filter: "grayscale(1) sepia(.14) contrast(1.02)", grain: 0.035, vignette: 0.04, gutter: 28, caption: "MADE WITH A LITTLE LOVE" },
-  analog: { paper: "#f6edda", ink: "#332720", filter: "grayscale(1) contrast(1.22) brightness(.96)", grain: 0.12, vignette: 0.22, gutter: 18, caption: "ONE ROLL · TWO HEARTS" }
+  classic: { paper: "#fffaf3", ink: "#201d1b", filter: "grayscale(1) contrast(1.05)", colorFilter: "contrast(1.05) saturate(1.04)", grain: 0.02, vignette: 0.08, gutter: 22, caption: "A CLASSIC LITTLE MEMORY" },
+  romantic: { paper: "#fff4ef", ink: "#704144", filter: "grayscale(1) sepia(.14) contrast(1.02)", colorFilter: "sepia(.12) saturate(1.15) contrast(1.02)", grain: 0.035, vignette: 0.04, gutter: 28, caption: "MADE WITH A LITTLE LOVE" },
+  analog: { paper: "#f6edda", ink: "#332720", filter: "grayscale(1) contrast(1.22) brightness(.96)", colorFilter: "sepia(.08) saturate(1.2) contrast(1.22) brightness(.96)", grain: 0.12, vignette: 0.22, gutter: 18, caption: "ONE ROLL · TWO HEARTS" }
 };
+
+export function getPhotostripFilter(preset: StripPreset, colorMode: StripColorMode) {
+  const settings = presets[preset];
+  return colorMode === "color" ? settings.colorFilter : settings.filter;
+}
 
 export function coverCrop(sourceWidth: number, sourceHeight: number, targetWidth: number, targetHeight: number) {
   const scale = Math.max(targetWidth / sourceWidth, targetHeight / sourceHeight);
@@ -60,8 +67,9 @@ export async function renderPhotostrip(input: {
   message: string | null;
   date: Date;
   preset: StripPreset;
+  colorMode: StripColorMode;
 }): Promise<Blob> {
-  const { photos, participants, message, date, preset } = input;
+  const { photos, participants, message, date, preset, colorMode } = input;
   if (photos.length !== 8) throw new Error("A complete memory needs all eight original photos.");
   const creator = participants.find((person) => person.role === "creator");
   const partner = participants.find((person) => person.role === "partner");
@@ -102,7 +110,7 @@ export async function renderPhotostrip(input: {
     context.save();
     context.fillStyle = "#fff";
     context.fillRect(x - 5, y - 5, photoWidth + 10, photoHeight + 10);
-    context.filter = settings.filter;
+    context.filter = getPhotostripFilter(preset, colorMode);
     const crop = coverCrop(image.width, image.height, photoWidth, photoHeight);
     context.drawImage(image, crop.x, crop.y, crop.width, crop.height, x, y, photoWidth, photoHeight);
     context.filter = "none";

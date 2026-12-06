@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { validatePhotoUpload } from "../src/lib/image/validate";
 import { createSessionSchema, joinSessionSchema, photoPoseSchema } from "../src/lib/validation/session";
-import { coverCrop } from "../src/lib/photostrip/render";
+import { coverCrop, getPhotostripFilter } from "../src/lib/photostrip/render";
 
 describe("request and image validation", () => {
   it("normalizes names and rejects invalid pose numbers and invitation shapes", () => {
@@ -37,5 +37,12 @@ describe("photostrip crop geometry", () => {
     const portrait = coverCrop(900, 1600, 500, 300);
     expect(portrait.y).toBeGreaterThan(0);
     expect(portrait.height).toBeLessThan(1600);
+  });
+
+  it("keeps the monochrome presets and provides color filters without grayscale", () => {
+    for (const preset of ["classic", "romantic", "analog"] as const) {
+      expect(getPhotostripFilter(preset, "monochrome")).toContain("grayscale(1)");
+      expect(getPhotostripFilter(preset, "color")).not.toContain("grayscale");
+    }
   });
 });

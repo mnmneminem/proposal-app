@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Download, Share2, Sparkles } from "lucide-react";
-import { renderPhotostrip, type StripPhoto, type StripPerson, type StripPreset } from "@/lib/photostrip/render";
+import { renderPhotostrip, type StripColorMode, type StripPhoto, type StripPerson, type StripPreset } from "@/lib/photostrip/render";
 
 type Props = {
   sessionId: string;
@@ -21,6 +21,7 @@ const presets: Array<{ value: StripPreset; label: string; note: string }> = [
 
 export function Photostrip({ sessionId, photos, participants, message, completedAt }: Props) {
   const [preset, setPreset] = useState<StripPreset>("classic");
+  const [colorMode, setColorMode] = useState<StripColorMode>("monochrome");
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -37,7 +38,8 @@ export function Photostrip({ sessionId, photos, participants, message, completed
           participants,
           message,
           date: completedAt ? new Date(completedAt) : new Date(),
-          preset
+          preset,
+          colorMode
         });
         if (!active) return;
         previewUrl = URL.createObjectURL(blob);
@@ -69,7 +71,7 @@ export function Photostrip({ sessionId, photos, participants, message, completed
       active = false;
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
-  }, [completedAt, message, participants, photos, preset, sessionId]);
+  }, [colorMode, completedAt, message, participants, photos, preset, sessionId]);
 
   async function share() {
     if (!preview) return;
@@ -103,6 +105,13 @@ export function Photostrip({ sessionId, photos, participants, message, completed
           </button>
         ))}
       </div>
+      <div className="mode-row" role="group" aria-label="Photostrip color mode">
+        <span>PHOTO TREATMENT</span>
+        <button type="button" aria-pressed={colorMode === "monochrome"} className={colorMode === "monochrome" ? "mode-chosen" : ""}
+          onClick={() => setColorMode("monochrome")}>BLACK &amp; WHITE</button>
+        <button type="button" aria-pressed={colorMode === "color"} className={colorMode === "color" ? "mode-chosen" : ""}
+          onClick={() => setColorMode("color")}>COLOR</button>
+      </div>
       {preview && <Image className="strip-preview" src={preview} alt="Your completed Other Half photostrip" width={1320} height={1950} unoptimized />}
       {busy && <p className="status-note">MAKING YOUR PHOTO STRIP…</p>}
       {error && <p className="error-text" role="alert">{error}</p>}
@@ -121,13 +130,17 @@ export function Photostrip({ sessionId, photos, participants, message, completed
         .preset{min-height:70px;text-align:left;background:rgba(255,250,243,.4);border:1px solid rgba(23,22,21,.18);border-radius:4px;padding:12px}
         .preset.chosen{border-color:var(--ink);background:rgba(255,250,243,.8)}
         .preset strong,.preset span{display:block}.preset strong{font:italic 1.1rem Georgia}.preset span{font-size:.63rem;color:var(--muted);margin-top:5px}
+        .mode-row{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .mode-row span{margin-right:4px;font-size:.57rem;letter-spacing:.13em;color:var(--muted)}
+        .mode-row button{min-height:34px;padding:0 12px;border:1px solid rgba(23,22,21,.2);border-radius:18px;background:transparent;font-size:.58rem;letter-spacing:.07em}
+        .mode-row button.mode-chosen{border-color:var(--ink);background:var(--ink);color:var(--paper)}
         .strip-preview{grid-column:1;grid-row:3/5;width:min(100%,520px);border:8px solid var(--paper);box-shadow:0 12px 35px rgba(49,31,30,.14)}
         .status-note{grid-column:2;align-self:end;font-size:.62rem;letter-spacing:.13em}
         .error-text{grid-column:2}
         .strip-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:10px;align-self:start}
         .strip-actions .outline-button{display:flex;gap:8px;align-items:center}
         .strip-actions .pill-button[aria-disabled=true]{opacity:.5;pointer-events:none}
-        @media(max-width:700px){.strip-section{grid-template-columns:1fr;gap:16px}.strip-heading,.preset-row,.strip-preview,.status-note,.error-text,.strip-actions{grid-column:1;grid-row:auto}.strip-preview{width:min(100%,440px);justify-self:center}.strip-actions{justify-content:center}}
+        @media(max-width:700px){.strip-section{grid-template-columns:1fr;gap:16px}.strip-heading,.preset-row,.mode-row,.strip-preview,.status-note,.error-text,.strip-actions{grid-column:1;grid-row:auto}.strip-preview{width:min(100%,440px);justify-self:center}.strip-actions{justify-content:center}}
         @media(max-width:440px){.preset-row{gap:5px}.preset{padding:9px 7px}.preset span{font-size:.55rem}.strip-actions{flex-direction:column}.strip-actions>*{width:100%;justify-content:center}}
       `}</style>
     </section>

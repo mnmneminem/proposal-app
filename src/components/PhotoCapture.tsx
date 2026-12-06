@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { Camera, Check, ChevronRight, RefreshCw, Volume2, VolumeX } from "lucide-react";
+import { Camera, Check, ChevronRight, Eye, EyeOff, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { useCamera } from "@/hooks/useCamera";
 
 const poses = [
@@ -28,6 +28,9 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
   const [images, setImages] = useState<Array<Blob | null>>([null, null, null, null]);
   const [captureIndex, setCaptureIndex] = useState(0);
   const [ratio, setRatio] = useState("4:3");
+  const [showGuide, setShowGuide] = useState(true);
+  const [guideOpacity, setGuideOpacity] = useState(0.38);
+  const [flipGuide, setFlipGuide] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [flash, setFlash] = useState(false);
   const [muted, setMuted] = useState(true);
@@ -157,40 +160,63 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
         )}
       </div>
       <div className="capture-studio">
-        <div className={`camera-comparison ${referencePhoto ? "has-reference" : ""}`}>
-          <div className="camera-column">
-            <div className="camera-stage paper-frame grain" style={{ aspectRatio: ratio }}>
-              {active ? (
-                <video ref={videoRef} className="camera-video" style={{ aspectRatio: ratio, transform: facingMode === "environment" ? "none" : "scaleX(-1)" }} autoPlay playsInline muted />
-              ) : (
-                <div className="camera-off">
-                  <Camera size={35} strokeWidth={1.3} />
-                  <span>YOUR LITTLE PHOTO BOOTH</span>
-                </div>
-              )}
-              {countdown !== null && <div className="countdown">{countdown}</div>}
-              {flash && <div className="flash-overlay" />}
-              <button className="sound-toggle" aria-label={muted ? "Turn shutter sound on" : "Mute shutter sound"}
-                onClick={() => setMuted((value) => !value)}>
-                {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
-              </button>
-            </div>
-          </div>
-          {referencePhoto && (
-            <figure className="current-reference paper-frame">
-              <p className="eyebrow reference-label">{referenceName} / FRAME {captureIndex + 1}</p>
+        <div className="camera-stage paper-frame grain" style={{ aspectRatio: ratio }}>
+          <div className="camera-viewport">
+            {active ? (
+              <video ref={videoRef} className="camera-video" style={{ transform: facingMode === "environment" ? "none" : "scaleX(-1)" }} autoPlay playsInline muted />
+            ) : (
+              <div className="camera-off">
+                <Camera size={35} strokeWidth={1.3} />
+                <span>YOUR LITTLE PHOTO BOOTH</span>
+              </div>
+            )}
+            {referencePhoto && showGuide && (
               <Image
+                className="pose-overlay"
                 src={`/api/media/${referencePhoto.id}`}
-                alt={`${referenceName}'s pose ${referencePhoto.poseNumber}`}
-                width={600}
-                height={450}
+                alt=""
+                aria-hidden="true"
+                fill
+                sizes="(max-width: 800px) 100vw, 65vw"
                 unoptimized
-                style={{ aspectRatio: ratio.replace(":", " / ") }}
+                style={{ opacity: guideOpacity, transform: flipGuide ? "scaleX(-1)" : undefined }}
               />
-              <figcaption><span>MATCH THIS POSE</span>{poses[captureIndex]}</figcaption>
-            </figure>
-          )}
+            )}
+            {referencePhoto && (
+              <span className="guide-badge">{referenceName} · FRAME {captureIndex + 1}</span>
+            )}
+            {countdown !== null && <div className="countdown">{countdown}</div>}
+            {flash && <div className="flash-overlay" />}
+            <button className="sound-toggle" aria-label={muted ? "Turn shutter sound on" : "Mute shutter sound"}
+              onClick={() => setMuted((value) => !value)}>
+              {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+            </button>
+          </div>
         </div>
+        {referencePhoto && (
+          <div className="guide-controls" aria-label="Pose guide controls">
+            <button type="button" className="outline-button" onClick={() => setShowGuide((visible) => !visible)}>
+              {showGuide ? <EyeOff size={14} /> : <Eye size={14} />}
+              {showGuide ? "HIDE GUIDE" : "SHOW GUIDE"}
+            </button>
+            <button type="button" className="outline-button" onClick={() => setFlipGuide((flipped) => !flipped)}>
+              {flipGuide ? "UNFLIP GUIDE" : "MIRROR GUIDE"}
+            </button>
+            <label className="guide-opacity">
+              <span>OVERLAY</span>
+              <input
+                type="range"
+                min="0.15"
+                max="0.8"
+                step="0.05"
+                value={guideOpacity}
+                onChange={(event) => setGuideOpacity(Number(event.target.value))}
+                aria-label="Pose guide opacity"
+              />
+            </label>
+          </div>
+        )}
+        {referencePhoto && <p className="guide-hint">Line up your face and hands with the faded guide. You can hide or mirror it anytime.</p>}
         <div className="camera-controls">
           <div className="camera-select-wrap">
             <select aria-label="Photo crop ratio" value={ratio} onChange={(event) => setRatio(event.target.value)}>
@@ -233,16 +259,16 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
         .capture-instructions { padding-top:32px; }
         .capture-instructions h1 { font-size:clamp(2.6rem,6vw,4.7rem); line-height:.97; font-weight:400; margin:18px 0; letter-spacing:-.055em; }
         .capture-instructions .fine-print { max-width:330px; margin-bottom:28px; }
-        .camera-stage { position:relative; overflow:hidden; aspect-ratio:4/3; display:grid; place-items:center; background:#282323; }
-        .camera-comparison { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:start; }
-        .camera-comparison.has-reference { grid-template-columns:minmax(0,1.45fr) minmax(150px,.8fr); }
-        .camera-column { min-width:0; }
-        .current-reference { min-width:0; margin:0; padding:7px 7px 10px; background:var(--paper); box-shadow:0 8px 20px rgba(49,31,30,.1); transform:rotate(1deg); }
-        .reference-label { min-height:24px; margin:0; padding:1px 3px 7px; overflow:hidden; text-align:center; text-overflow:ellipsis; white-space:nowrap; font-size:.48rem; }
-        .current-reference img { display:block; width:100%; height:auto; object-fit:cover; filter:grayscale(1); }
-        .current-reference figcaption { display:grid; gap:5px; padding:8px 3px 0; text-align:center; font-family:Georgia,serif; font-size:.83rem; line-height:1.15; }
-        .current-reference figcaption span { font:700 .5rem Arial,sans-serif; letter-spacing:.12em; color:var(--muted); }
-        .camera-video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+        .camera-stage { position:relative; overflow:hidden; aspect-ratio:4/3; background:#282323; }
+        .camera-viewport { position:absolute; inset:0; overflow:hidden; display:grid; place-items:center; }
+        .camera-video { width:100%; height:100%; object-fit:cover; }
+        .pose-overlay { z-index:1; object-fit:cover; filter:grayscale(1); pointer-events:none; }
+        .guide-badge { position:absolute; z-index:2; top:10px; left:10px; max-width:calc(100% - 20px); overflow:hidden; padding:7px 9px; background:rgba(255,250,243,.88); font-size:.5rem; letter-spacing:.1em; text-overflow:ellipsis; white-space:nowrap; }
+        .guide-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 7px; }
+        .guide-controls .outline-button { display:inline-flex; min-height:36px; align-items:center; justify-content:center; gap:6px; padding:0 11px; font-size:.56rem; }
+        .guide-opacity { display:flex; min-width:130px; flex:1; align-items:center; gap:8px; font-size:.52rem; letter-spacing:.1em; }
+        .guide-opacity input { min-width:55px; flex:1; accent-color:var(--rose); }
+        .guide-hint { margin:0 0 9px; color:var(--muted); font-size:.68rem; line-height:1.4; }
         .camera-off { display:grid; gap:13px; place-items:center; color:var(--paper); font-size:.65rem; letter-spacing:.16em; }
         .sound-toggle { position:absolute; right:14px; bottom:14px; width:36px; height:36px; border:0; border-radius:50%; background:rgba(255,250,243,.88); display:grid; place-items:center; z-index:2; }
         .countdown { position:absolute; color:white; font-family:Georgia,serif; font-size:clamp(5rem,15vw,10rem); text-shadow:0 3px 24px #000; z-index:2; }
@@ -265,7 +291,7 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
         .reference-frame img { display:block; width:100%; aspect-ratio:1; object-fit:cover; filter:grayscale(1); }
         .reference-frame figcaption { position:absolute; bottom:7px; right:8px; color:white; font-size:.7rem; }
         @media(max-width:800px){.capture-layout{grid-template-columns:1fr;gap:26px}.capture-instructions{padding-top:0}.capture-instructions h1{max-width:520px}.partner-reference{max-width:340px}}
-        @media(max-width:480px){.camera-comparison.has-reference{grid-template-columns:minmax(0,1.2fr) minmax(105px,.8fr);gap:7px}.current-reference{padding:5px 5px 8px}.reference-label{font-size:.42rem}.current-reference figcaption{font-size:.7rem}.camera-controls{align-items:flex-start;flex-direction:column}.camera-controls .pill-button{width:100%}.captured-grid{gap:6px}.captured-frame{padding:3px 3px 6px}}
+        @media(max-width:480px){.guide-controls{gap:6px}.guide-controls .outline-button{padding:0 8px;font-size:.5rem}.guide-opacity{flex-basis:100%}.camera-controls{align-items:flex-start;flex-direction:column}.camera-controls .pill-button{width:100%}.captured-grid{gap:6px}.captured-frame{padding:3px 3px 6px}}
       `}</style>
     </section>
   );
