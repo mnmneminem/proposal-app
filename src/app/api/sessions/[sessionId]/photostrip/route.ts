@@ -8,6 +8,7 @@ import { ApiError, errorResponse, readFormData } from "@/lib/server/api";
 import { putPrivateObject, getPrivateObject, deletePrivateObject } from "@/lib/storage/s3";
 import sharp from "sharp";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
+import { defaultPhotostripSettings, photostripSettingsSchema } from "@/lib/photostrip/settings";
 
 type RouteContext = { params: Promise<{ sessionId: string }> };
 const maxBytes = 3 * 1024 * 1024;
@@ -40,12 +41,26 @@ export async function POST(request: Request, { params }: RouteContext) {
       throw new ApiError(415, "The photostrip image content is invalid.");
     }
     const old = await db.query.photostrips.findFirst({ where: eq(photostrips.sessionId, sessionId) });
+    const rawSettings = form.get("settings");
+    let settings = old?.settings ?? defaultPhotostripSettings;
+    if (rawSettings !== null) {
+      if (typeof rawSettings !== "string") throw new ApiError(400, "Photostrip settings must be valid JSON.");
+      let parsedSettings: unknown;
+      try {
+        parsedSettings = JSON.parse(rawSettings);
+      } catch {
+        throw new ApiError(400, "Photostrip settings must be valid JSON.");
+      }
+      const validatedSettings = photostripSettingsSchema.safeParse(parsedSettings);
+      if (!validatedSettings.success) throw new ApiError(400, "Photostrip settings are invalid.");
+      settings = validatedSettings.data;
+    }
     uploadedKey = `sessions/${sessionId}/strip/${randomUUID()}`;
     await putPrivateObject(uploadedKey, buffer, file.type);
-    await db.insert(photostrips).values({ sessionId, storageKey: uploadedKey, format: file.type })
+    await db.insert(photostrips).values({ sessionId, storageKey: uploadedKey, format: file.type, settings })
       .onConflictDoUpdate({
         target: photostrips.sessionId,
-        set: { storageKey: uploadedKey, format: file.type, createdAt: new Date() }
+        set: { storageKey: uploadedKey, format: file.type, settings, createdAt: new Date() }
       });
     registered = true;
     if (old) await deletePrivateObject(old.storageKey);

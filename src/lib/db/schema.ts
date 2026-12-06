@@ -9,9 +9,11 @@ import {
   index,
   check,
   unique,
-  foreignKey
+  foreignKey,
+  jsonb
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
+import type { PhotostripSettings } from "@/lib/photostrip/settings";
 
 export const sessionStatus = pgEnum("session_status", [
   "CREATED",
@@ -87,6 +89,7 @@ export const photostrips = pgTable("photostrips", {
   sessionId: uuid("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
   storageKey: text("storage_key").notNull(),
   format: text("format").notNull(),
+  settings: jsonb("settings").$type<PhotostripSettings>().notNull().default(sql`'{"preset":"classic","colorMode":"monochrome","layout":"portrait","poseOrder":[1,2,3,4],"swapPositions":false}'::jsonb`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 }, (table) => [
   uniqueIndex("photostrips_session_idx").on(table.sessionId),

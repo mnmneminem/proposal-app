@@ -12,13 +12,20 @@ export async function GET(_request: Request, { params }: RouteContext) {
   try {
     const { sessionId } = await params;
     const actor = await requireActor(sessionId);
-    const session = await db.query.sessions.findFirst({ where: eq(sessions.id, sessionId) });
+    let session = await db.query.sessions.findFirst({ where: eq(sessions.id, sessionId) });
     if (!session) throw new ApiError(404, "Session not found.");
     if (session.status === "CREATOR_COMPLETED") {
       assertTransition("CREATOR_COMPLETED", "WAITING_FOR_PARTNER");
-      await db.update(sessions).set({ status: "WAITING_FOR_PARTNER" })
-        .where(and(eq(sessions.id, sessionId), eq(sessions.status, "CREATOR_COMPLETED")));
-      session.status = "WAITING_FOR_PARTNER";
+      const [transitioned] = await db.update(sessions).set({ status: "WAITING_FOR_PARTNER" })
+        .where(and(eq(sessions.id, sessionId), eq(sessions.status, "CREATOR_COMPLETED")))
+        .returning({ status: sessions.status });
+      if (transitioned) {
+        session = { ...session, status: transitioned.status };
+      } else {
+        const current = await db.query.sessions.findFirst({ where: eq(sessions.id, sessionId) });
+        if (!current) throw new ApiError(404, "Session not found.");
+        session = current;
+      }
     }
     const people = await db.query.participants.findMany({
       where: eq(participants.sessionId, sessionId)
@@ -42,7 +49,14 @@ export async function GET(_request: Request, { params }: RouteContext) {
         photoCount: images.filter((photo) => photo.participantId === id).length
       })),
       photos: images.map((photo) => ({ id: photo.id, poseNumber: photo.poseNumber, participantId: photo.participantId })),
-      photostripId: strip?.id ?? null
+      photostripId: strip?.id ?? null,
+      photostripSettings: strip?.settings ?? {
+        preset: "classic",
+        colorMode: "monochrome",
+        layout: "portrait",
+        poseOrder: [1, 2, 3, 4],
+        swapPositions: false
+      }
     });
     response.headers.set("Cache-Control", "private, no-store");
     return response;

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { participants, sessions } from "@/lib/db/schema";
 import { requireActor } from "@/lib/server/access";
@@ -16,9 +16,16 @@ export async function GET(_request: Request, { params }: RouteContext) {
     if (!session) throw new ApiError(404, "Session not found.");
     if (session.status === "CREATOR_COMPLETED") {
       assertTransition("CREATOR_COMPLETED", "WAITING_FOR_PARTNER");
-      await db.update(sessions).set({ status: "WAITING_FOR_PARTNER" })
-        .where(eq(sessions.id, sessionId));
-      session = { ...session, status: "WAITING_FOR_PARTNER" };
+      const [transitioned] = await db.update(sessions).set({ status: "WAITING_FOR_PARTNER" })
+        .where(and(eq(sessions.id, sessionId), eq(sessions.status, "CREATOR_COMPLETED")))
+        .returning({ status: sessions.status });
+      if (transitioned) {
+        session = { ...session, status: transitioned.status };
+      } else {
+        const current = await db.query.sessions.findFirst({ where: eq(sessions.id, sessionId) });
+        if (!current) throw new ApiError(404, "Session not found.");
+        session = current;
+      }
     }
     const people = await db.query.participants.findMany({
       where: eq(participants.sessionId, sessionId)

@@ -1,0 +1,1 @@
+ALTER TABLE "photostrips" ADD COLUMN "settings" jsonb DEFAULT '{"preset":"classic","colorMode":"monochrome","layout":"portrait","poseOrder":[1,2,3,4],"swapPositions":false}'::jsonb NOT NULL;

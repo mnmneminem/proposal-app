@@ -66,7 +66,7 @@ export default function CreatePage() {
       }
     };
     void poll();
-    const timer = window.setInterval(() => { void poll(); }, 30000);
+    const timer = window.setInterval(() => { void poll(); }, 5000);
     return () => { active = false; window.clearInterval(timer); };
   }, [created, router, submitted]);
 

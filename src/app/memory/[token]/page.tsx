@@ -9,6 +9,7 @@ import { Photostrip } from "@/components/Photostrip";
 import { PhotoCapture } from "@/components/PhotoCapture";
 import { SessionLiveUpdates } from "@/components/SessionLiveUpdates";
 import { uploadPhoto } from "@/lib/client/upload";
+import type { PhotostripSettings } from "@/lib/photostrip/settings";
 
 type Person = { id: string; role: "creator" | "partner"; nickname: string; completedAt: string | null; photoCount: number };
 type SessionData = {
@@ -21,6 +22,7 @@ type SessionData = {
   participants: Person[];
   photos: Array<{ id: string; poseNumber: number; participantId: string }>;
   photostripId: string | null;
+  photostripSettings: PhotostripSettings;
 };
 
 export default function MemoryPage() {
@@ -70,7 +72,7 @@ export default function MemoryPage() {
         if (active) setError(reason instanceof Error ? reason.message : "Connection paused. Reconnecting…");
       }
     };
-    const timer = window.setInterval(() => { void poll(); }, 30000);
+    const timer = window.setInterval(() => { void poll(); }, 5000);
     const onVisible = () => { if (document.visibilityState === "visible") void poll(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
@@ -203,7 +205,7 @@ export default function MemoryPage() {
             </section>
           ) : (
             <Photostrip sessionId={sessionId} photos={data.photos} participants={data.participants}
-              message={data.message} completedAt={data.completedAt} />
+                message={data.message} completedAt={data.completedAt} initialSettings={data.photostripSettings} />
           )}
           {error && <p className="error-text" role="alert">{error}</p>}
           <div className="memory-end"><Link href="/create" className="outline-button">MAKE ANOTHER LITTLE MEMORY <ArrowUpRight size={14} /></Link></div>

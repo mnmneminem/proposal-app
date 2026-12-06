@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowDown, ArrowLeftRight, ArrowUp, Download, Share2, Sparkles } from "lucide-react";
-import { getStripDimensions, renderPhotostrip, type StripColorMode, type StripLayout, type StripPhoto, type StripPhotoCache, type StripPerson, type StripPreset } from "@/lib/photostrip/render";
+import { getStripDimensions, renderPhotostrip, type StripPhoto, type StripPhotoCache, type StripPerson, type StripPreset } from "@/lib/photostrip/render";
+import type { PhotostripSettings } from "@/lib/photostrip/settings";
 
 type Props = {
   sessionId: string;
@@ -11,6 +12,7 @@ type Props = {
   participants: StripPerson[];
   message: string | null;
   completedAt: string | null;
+  initialSettings: PhotostripSettings;
 };
 
 const presets: Array<{ value: StripPreset; label: string; note: string }> = [
@@ -19,7 +21,7 @@ const presets: Array<{ value: StripPreset; label: string; note: string }> = [
   { value: "analog", label: "Analog", note: "deep contrast, film texture" }
 ];
 
-async function saveBackup(sessionId: string, blob: Blob) {
+async function saveBackup(sessionId: string, blob: Blob, settings: PhotostripSettings) {
   const bitmap = await createImageBitmap(blob);
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
@@ -36,19 +38,18 @@ async function saveBackup(sessionId: string, blob: Blob) {
   });
   const form = new FormData();
   form.set("photostrip", backup, "other-half.jpg");
+  form.set("settings", JSON.stringify(settings));
   const response = await fetch(`/api/sessions/${sessionId}/photostrip`, { method: "POST", body: form });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error ?? "Couldn't save the photo strip.");
 }
 
-export function Photostrip({ sessionId, photos, participants, message, completedAt }: Props) {
-  const [preset, setPreset] = useState<StripPreset>("classic");
-  const [colorMode, setColorMode] = useState<StripColorMode>("monochrome");
-  const [layout, setLayout] = useState<StripLayout>("portrait");
-  const [poseOrder, setPoseOrder] = useState([1, 2, 3, 4]);
-  const [swapPositions, setSwapPositions] = useState(false);
+export function Photostrip({ sessionId, photos, participants, message, completedAt, initialSettings }: Props) {
+  const [settings, setSettings] = useState<PhotostripSettings>(initialSettings);
+  const serverSettingsKey = JSON.stringify(initialSettings);
+  const lastServerSettingsKey = useRef(serverSettingsKey);
   const [preview, setPreview] = useState("");
-  const [previewLayout, setPreviewLayout] = useState<StripLayout>("portrait");
+  const [previewLayout, setPreviewLayout] = useState<PhotostripSettings["layout"]>("portrait");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const photoCache = useRef<StripPhotoCache>(new Map());
@@ -58,13 +59,19 @@ export function Photostrip({ sessionId, photos, participants, message, completed
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
   }, []);
 
+  useEffect(() => {
+    if (serverSettingsKey === lastServerSettingsKey.current) return;
+    lastServerSettingsKey.current = serverSettingsKey;
+    setSettings(initialSettings);
+  }, [initialSettings, serverSettingsKey]);
+
   function movePose(index: number, offset: -1 | 1) {
-    setPoseOrder((current) => {
+    setSettings((current) => {
       const target = index + offset;
-      if (target < 0 || target >= current.length) return current;
-      const next = [...current];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
+      if (target < 0 || target >= current.poseOrder.length) return current;
+      const poseOrder = [...current.poseOrder];
+      [poseOrder[index], poseOrder[target]] = [poseOrder[target], poseOrder[index]];
+      return { ...current, poseOrder };
     });
   }
 
@@ -80,11 +87,11 @@ export function Photostrip({ sessionId, photos, participants, message, completed
           participants,
           message,
           date: completedAt ? new Date(completedAt) : new Date(),
-          preset,
-          colorMode,
-          layout,
-          poseOrder,
-          swapPositions,
+          preset: settings.preset,
+          colorMode: settings.colorMode,
+          layout: settings.layout,
+          poseOrder: settings.poseOrder,
+          swapPositions: settings.swapPositions,
           photoCache: photoCache.current
         });
         if (!active) return;
@@ -92,11 +99,11 @@ export function Photostrip({ sessionId, photos, participants, message, completed
         const previousPreview = previewUrl.current;
         previewUrl.current = nextPreview;
         setPreview(nextPreview);
-        setPreviewLayout(layout);
+        setPreviewLayout(settings.layout);
         setBusy(false);
         if (previousPreview) window.setTimeout(() => URL.revokeObjectURL(previousPreview), 1000);
         saveTimer = window.setTimeout(() => {
-          void saveBackup(sessionId, blob).catch((reason: unknown) => {
+          void saveBackup(sessionId, blob, settings).catch((reason: unknown) => {
             if (active) setError(reason instanceof Error ? reason.message : "The private backup couldn't be saved.");
           });
         }, 500);
@@ -111,7 +118,7 @@ export function Photostrip({ sessionId, photos, participants, message, completed
       active = false;
       if (saveTimer !== undefined) window.clearTimeout(saveTimer);
     };
-  }, [colorMode, completedAt, layout, message, participants, photos, poseOrder, preset, sessionId, swapPositions]);
+  }, [completedAt, message, participants, photos, sessionId, settings]);
 
   async function share() {
     if (!preview) return;
@@ -141,38 +148,38 @@ export function Photostrip({ sessionId, photos, participants, message, completed
       </div>
       <div className="preset-row" role="group" aria-label="Photostrip style">
         {presets.map((option) => (
-          <button key={option.value} className={`preset ${preset === option.value ? "chosen" : ""}`}
-            onClick={() => setPreset(option.value)}>
+          <button key={option.value} className={`preset ${settings.preset === option.value ? "chosen" : ""}`}
+              onClick={() => setSettings((current) => ({ ...current, preset: option.value }))}>
             <strong>{option.label}</strong><span>{option.note}</span>
           </button>
         ))}
       </div>
       <div className="mode-row" role="group" aria-label="Photostrip color mode">
         <span>PHOTO TREATMENT</span>
-        <button type="button" aria-pressed={colorMode === "monochrome"} className={colorMode === "monochrome" ? "mode-chosen" : ""}
-          onClick={() => setColorMode("monochrome")}>BLACK &amp; WHITE</button>
-        <button type="button" aria-pressed={colorMode === "color"} className={colorMode === "color" ? "mode-chosen" : ""}
-          onClick={() => setColorMode("color")}>COLOR</button>
+        <button type="button" aria-pressed={settings.colorMode === "monochrome"} className={settings.colorMode === "monochrome" ? "mode-chosen" : ""}
+          onClick={() => setSettings((current) => ({ ...current, colorMode: "monochrome" }))}>BLACK &amp; WHITE</button>
+        <button type="button" aria-pressed={settings.colorMode === "color"} className={settings.colorMode === "color" ? "mode-chosen" : ""}
+          onClick={() => setSettings((current) => ({ ...current, colorMode: "color" }))}>COLOR</button>
       </div>
       <div className="layout-row" role="group" aria-label="Photostrip output shape">
         <span>OUTPUT SHAPE</span>
-        <button type="button" aria-pressed={layout === "portrait"} className={layout === "portrait" ? "layout-chosen" : ""}
-          onClick={() => setLayout("portrait")}>PORTRAIT</button>
-        <button type="button" aria-pressed={layout === "square"} className={layout === "square" ? "layout-chosen" : ""}
-          onClick={() => setLayout("square")}>SQUARE</button>
-        <button type="button" className={`swap-button ${swapPositions ? "layout-chosen" : ""}`} aria-pressed={swapPositions} onClick={() => setSwapPositions((swapped) => !swapped)}>
-          <ArrowLeftRight size={14} /> {swapPositions ? "RESTORE POSITIONS" : layout === "portrait" ? "SWAP LEFT / RIGHT" : "SWAP TOP / BOTTOM"}
+        <button type="button" aria-pressed={settings.layout === "portrait"} className={settings.layout === "portrait" ? "layout-chosen" : ""}
+          onClick={() => setSettings((current) => ({ ...current, layout: "portrait" }))}>PORTRAIT</button>
+        <button type="button" aria-pressed={settings.layout === "square"} className={settings.layout === "square" ? "layout-chosen" : ""}
+          onClick={() => setSettings((current) => ({ ...current, layout: "square" }))}>SQUARE</button>
+        <button type="button" className={`swap-button ${settings.swapPositions ? "layout-chosen" : ""}`} aria-pressed={settings.swapPositions} onClick={() => setSettings((current) => ({ ...current, swapPositions: !current.swapPositions }))}>
+          <ArrowLeftRight size={14} /> {settings.swapPositions ? "RESTORE POSITIONS" : settings.layout === "portrait" ? "SWAP LEFT / RIGHT" : "SWAP TOP / BOTTOM"}
         </button>
       </div>
       <div className="pose-order" role="group" aria-label="Reorder matching pose pairs">
         <span>POSE ORDER</span>
-        {poseOrder.map((pose, index) => (
+        {settings.poseOrder.map((pose, index) => (
           <div className="pose-order-item" key={pose}>
             <strong>POSE {pose}</strong>
             <button type="button" aria-label={`Move pose ${pose} earlier`} disabled={index === 0} onClick={() => movePose(index, -1)}>
               <ArrowUp size={14} />
             </button>
-            <button type="button" aria-label={`Move pose ${pose} later`} disabled={index === poseOrder.length - 1} onClick={() => movePose(index, 1)}>
+            <button type="button" aria-label={`Move pose ${pose} later`} disabled={index === settings.poseOrder.length - 1} onClick={() => movePose(index, 1)}>
               <ArrowDown size={14} />
             </button>
           </div>
