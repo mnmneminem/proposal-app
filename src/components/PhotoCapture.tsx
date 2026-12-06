@@ -15,11 +15,12 @@ const poses = [
 type Props = {
   title: string;
   partnerPhotos?: Array<{ id: string; poseNumber: number }>;
+  referenceName?: string;
   onSubmit: (photos: Blob[]) => Promise<void>;
   busy?: boolean;
 };
 
-export function PhotoCapture({ title, partnerPhotos, onSubmit, busy = false }: Props) {
+export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER HALF", onSubmit, busy = false }: Props) {
   const {
     videoRef, devices, deviceId, setDeviceId, error: cameraError,
     active, facingMode, start, switchCamera
@@ -33,6 +34,7 @@ export function PhotoCapture({ title, partnerPhotos, onSubmit, busy = false }: P
   const [captureError, setCaptureError] = useState("");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const complete = images.every((image) => image !== null);
+  const referencePhoto = partnerPhotos?.find((photo) => photo.poseNumber === captureIndex + 1);
   const previewUrls = useMemo(
     () => images.map((image) => image ? URL.createObjectURL(image) : null),
     [images]
@@ -155,21 +157,39 @@ export function PhotoCapture({ title, partnerPhotos, onSubmit, busy = false }: P
         )}
       </div>
       <div className="capture-studio">
-        <div className="camera-stage paper-frame grain" style={{ aspectRatio: ratio }}>
-          {active ? (
-            <video ref={videoRef} className="camera-video" style={{ aspectRatio: ratio, transform: facingMode === "environment" ? "none" : "scaleX(-1)" }} autoPlay playsInline muted />
-          ) : (
-            <div className="camera-off">
-              <Camera size={35} strokeWidth={1.3} />
-              <span>YOUR LITTLE PHOTO BOOTH</span>
+        <div className={`camera-comparison ${referencePhoto ? "has-reference" : ""}`}>
+          <div className="camera-column">
+            <div className="camera-stage paper-frame grain" style={{ aspectRatio: ratio }}>
+              {active ? (
+                <video ref={videoRef} className="camera-video" style={{ aspectRatio: ratio, transform: facingMode === "environment" ? "none" : "scaleX(-1)" }} autoPlay playsInline muted />
+              ) : (
+                <div className="camera-off">
+                  <Camera size={35} strokeWidth={1.3} />
+                  <span>YOUR LITTLE PHOTO BOOTH</span>
+                </div>
+              )}
+              {countdown !== null && <div className="countdown">{countdown}</div>}
+              {flash && <div className="flash-overlay" />}
+              <button className="sound-toggle" aria-label={muted ? "Turn shutter sound on" : "Mute shutter sound"}
+                onClick={() => setMuted((value) => !value)}>
+                {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+              </button>
             </div>
+          </div>
+          {referencePhoto && (
+            <figure className="current-reference paper-frame">
+              <p className="eyebrow reference-label">{referenceName} / FRAME {captureIndex + 1}</p>
+              <Image
+                src={`/api/media/${referencePhoto.id}`}
+                alt={`${referenceName}'s pose ${referencePhoto.poseNumber}`}
+                width={600}
+                height={450}
+                unoptimized
+                style={{ aspectRatio: ratio.replace(":", " / ") }}
+              />
+              <figcaption><span>MATCH THIS POSE</span>{poses[captureIndex]}</figcaption>
+            </figure>
           )}
-          {countdown !== null && <div className="countdown">{countdown}</div>}
-          {flash && <div className="flash-overlay" />}
-          <button className="sound-toggle" aria-label={muted ? "Turn shutter sound on" : "Mute shutter sound"}
-            onClick={() => setMuted((value) => !value)}>
-            {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
-          </button>
         </div>
         <div className="camera-controls">
           <div className="camera-select-wrap">
@@ -214,6 +234,14 @@ export function PhotoCapture({ title, partnerPhotos, onSubmit, busy = false }: P
         .capture-instructions h1 { font-size:clamp(2.6rem,6vw,4.7rem); line-height:.97; font-weight:400; margin:18px 0; letter-spacing:-.055em; }
         .capture-instructions .fine-print { max-width:330px; margin-bottom:28px; }
         .camera-stage { position:relative; overflow:hidden; aspect-ratio:4/3; display:grid; place-items:center; background:#282323; }
+        .camera-comparison { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:start; }
+        .camera-comparison.has-reference { grid-template-columns:minmax(0,1.45fr) minmax(150px,.8fr); }
+        .camera-column { min-width:0; }
+        .current-reference { min-width:0; margin:0; padding:7px 7px 10px; background:var(--paper); box-shadow:0 8px 20px rgba(49,31,30,.1); transform:rotate(1deg); }
+        .reference-label { min-height:24px; margin:0; padding:1px 3px 7px; overflow:hidden; text-align:center; text-overflow:ellipsis; white-space:nowrap; font-size:.48rem; }
+        .current-reference img { display:block; width:100%; height:auto; object-fit:cover; filter:grayscale(1); }
+        .current-reference figcaption { display:grid; gap:5px; padding:8px 3px 0; text-align:center; font-family:Georgia,serif; font-size:.83rem; line-height:1.15; }
+        .current-reference figcaption span { font:700 .5rem Arial,sans-serif; letter-spacing:.12em; color:var(--muted); }
         .camera-video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
         .camera-off { display:grid; gap:13px; place-items:center; color:var(--paper); font-size:.65rem; letter-spacing:.16em; }
         .sound-toggle { position:absolute; right:14px; bottom:14px; width:36px; height:36px; border:0; border-radius:50%; background:rgba(255,250,243,.88); display:grid; place-items:center; z-index:2; }
@@ -237,7 +265,7 @@ export function PhotoCapture({ title, partnerPhotos, onSubmit, busy = false }: P
         .reference-frame img { display:block; width:100%; aspect-ratio:1; object-fit:cover; filter:grayscale(1); }
         .reference-frame figcaption { position:absolute; bottom:7px; right:8px; color:white; font-size:.7rem; }
         @media(max-width:800px){.capture-layout{grid-template-columns:1fr;gap:26px}.capture-instructions{padding-top:0}.capture-instructions h1{max-width:520px}.partner-reference{max-width:340px}}
-        @media(max-width:480px){.camera-controls{align-items:flex-start;flex-direction:column}.camera-controls .pill-button{width:100%}.captured-grid{gap:6px}.captured-frame{padding:3px 3px 6px}}
+        @media(max-width:480px){.camera-comparison.has-reference{grid-template-columns:minmax(0,1.2fr) minmax(105px,.8fr);gap:7px}.current-reference{padding:5px 5px 8px}.reference-label{font-size:.42rem}.current-reference figcaption{font-size:.7rem}.camera-controls{align-items:flex-start;flex-direction:column}.camera-controls .pill-button{width:100%}.captured-grid{gap:6px}.captured-frame{padding:3px 3px 6px}}
       `}</style>
     </section>
   );

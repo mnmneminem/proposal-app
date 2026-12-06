@@ -102,7 +102,7 @@ export default function PartnerPage() {
             <p className="fine-print">Take the same four poses, and your matching memory will be ready.</p>
           </div>
           <PhotoCapture title={`${nickname.toUpperCase() || "YOUR HALF"} / YOUR FOUR FRAMES`}
-            partnerPhotos={invite.photos} onSubmit={submitPhotos} busy={busy} />
+            partnerPhotos={invite.photos} referenceName={invite.creator} onSubmit={submitPhotos} busy={busy} />
           {busy && <p className="upload-progress">SENDING FRAME {Math.min(sentCount + 1, 4)} OF 4 · {uploadProgress}% — KEEP THIS PAGE OPEN</p>}
           {error && <p className="error-text" role="alert">{error}</p>}
         </div>
