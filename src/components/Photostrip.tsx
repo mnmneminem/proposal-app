@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Download, Share2, Sparkles } from "lucide-react";
-import { renderPhotostrip, type StripColorMode, type StripPhoto, type StripPhotoCache, type StripPerson, type StripPreset } from "@/lib/photostrip/render";
+import { ArrowDown, ArrowLeftRight, ArrowUp, Download, Share2, Sparkles } from "lucide-react";
+import { renderPhotostrip, type StripColorMode, type StripLayout, type StripPhoto, type StripPhotoCache, type StripPerson, type StripPreset } from "@/lib/photostrip/render";
 
 type Props = {
   sessionId: string;
@@ -44,6 +44,9 @@ async function saveBackup(sessionId: string, blob: Blob) {
 export function Photostrip({ sessionId, photos, participants, message, completedAt }: Props) {
   const [preset, setPreset] = useState<StripPreset>("classic");
   const [colorMode, setColorMode] = useState<StripColorMode>("monochrome");
+  const [layout, setLayout] = useState<StripLayout>("portrait");
+  const [poseOrder, setPoseOrder] = useState([1, 2, 3, 4]);
+  const [swapPositions, setSwapPositions] = useState(false);
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -53,6 +56,16 @@ export function Photostrip({ sessionId, photos, participants, message, completed
   useEffect(() => () => {
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
   }, []);
+
+  function movePose(index: number, offset: -1 | 1) {
+    setPoseOrder((current) => {
+      const target = index + offset;
+      if (target < 0 || target >= current.length) return current;
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
 
   useEffect(() => {
     let active = true;
@@ -68,6 +81,9 @@ export function Photostrip({ sessionId, photos, participants, message, completed
           date: completedAt ? new Date(completedAt) : new Date(),
           preset,
           colorMode,
+          layout,
+          poseOrder,
+          swapPositions,
           photoCache: photoCache.current
         });
         if (!active) return;
@@ -93,7 +109,7 @@ export function Photostrip({ sessionId, photos, participants, message, completed
       active = false;
       if (saveTimer !== undefined) window.clearTimeout(saveTimer);
     };
-  }, [colorMode, completedAt, message, participants, photos, preset, sessionId]);
+  }, [colorMode, completedAt, layout, message, participants, photos, poseOrder, preset, sessionId, swapPositions]);
 
   async function share() {
     if (!preview) return;
@@ -134,7 +150,32 @@ export function Photostrip({ sessionId, photos, participants, message, completed
         <button type="button" aria-pressed={colorMode === "color"} className={colorMode === "color" ? "mode-chosen" : ""}
           onClick={() => setColorMode("color")}>COLOR</button>
       </div>
-      {preview && <Image className="strip-preview" src={preview} alt="Your completed Other Half photostrip" width={1320} height={1950} unoptimized />}
+      <div className="layout-row" role="group" aria-label="Photostrip output shape">
+        <span>OUTPUT SHAPE</span>
+        <button type="button" aria-pressed={layout === "portrait"} className={layout === "portrait" ? "layout-chosen" : ""}
+          onClick={() => setLayout("portrait")}>PORTRAIT</button>
+        <button type="button" aria-pressed={layout === "square"} className={layout === "square" ? "layout-chosen" : ""}
+          onClick={() => setLayout("square")}>SQUARE</button>
+        <button type="button" className={`swap-button ${swapPositions ? "layout-chosen" : ""}`} aria-pressed={swapPositions} onClick={() => setSwapPositions((swapped) => !swapped)}>
+          <ArrowLeftRight size={14} /> {swapPositions ? "RESTORE POSITIONS" : layout === "portrait" ? "SWAP LEFT / RIGHT" : "SWAP TOP / BOTTOM"}
+        </button>
+      </div>
+      <div className="pose-order" role="group" aria-label="Reorder matching pose pairs">
+        <span>POSE ORDER</span>
+        {poseOrder.map((pose, index) => (
+          <div className="pose-order-item" key={pose}>
+            <strong>POSE {pose}</strong>
+            <button type="button" aria-label={`Move pose ${pose} earlier`} disabled={index === 0} onClick={() => movePose(index, -1)}>
+              <ArrowUp size={14} />
+            </button>
+            <button type="button" aria-label={`Move pose ${pose} later`} disabled={index === poseOrder.length - 1} onClick={() => movePose(index, 1)}>
+              <ArrowDown size={14} />
+            </button>
+          </div>
+        ))}
+      </div>
+      {preview && <Image className="strip-preview" src={preview} alt="Your completed Other Half photostrip"
+        width={layout === "portrait" ? 1320 : 1600} height={layout === "portrait" ? 1950 : 1600} unoptimized />}
       {busy && <p className="status-note">MAKING YOUR PHOTO STRIP…</p>}
       {error && <p className="error-text" role="alert">{error}</p>}
       <div className="strip-actions">
@@ -156,14 +197,23 @@ export function Photostrip({ sessionId, photos, participants, message, completed
         .mode-row span{margin-right:4px;font-size:.57rem;letter-spacing:.13em;color:var(--muted)}
         .mode-row button{min-height:44px;padding:0 12px;border:1px solid rgba(23,22,21,.2);border-radius:18px;background:transparent;font-size:.58rem;letter-spacing:.07em}
         .mode-row button.mode-chosen{border-color:var(--ink);background:var(--ink);color:var(--paper)}
-        .strip-preview{grid-column:1;grid-row:3/5;width:min(100%,520px);border:8px solid var(--paper);box-shadow:0 12px 35px rgba(49,31,30,.14)}
+        .layout-row{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .layout-row>span,.pose-order>span{margin-right:4px;font-size:.57rem;letter-spacing:.13em;color:var(--muted)}
+        .layout-row button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;border:1px solid rgba(23,22,21,.2);border-radius:18px;background:transparent;font-size:.58rem;letter-spacing:.07em}
+        .layout-row button.layout-chosen{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+        .pose-order{grid-column:1/-1;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+        .pose-order-item{display:flex;align-items:center;gap:3px;padding:3px 4px 3px 9px;border:1px solid rgba(23,22,21,.16);border-radius:22px}
+        .pose-order-item strong{font-size:.52rem;letter-spacing:.04em}
+        .pose-order-item button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent}
+        .pose-order-item button:disabled{opacity:.35;cursor:default}
+        .strip-preview{grid-column:1;grid-row:auto;align-self:start;width:min(100%,520px);height:auto;border:8px solid var(--paper);box-shadow:0 12px 35px rgba(49,31,30,.14)}
         .status-note{grid-column:2;align-self:end;font-size:.62rem;letter-spacing:.13em}
         .error-text{grid-column:2}
         .strip-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:10px;align-self:start}
         .strip-actions .outline-button{display:flex;gap:8px;align-items:center}
         .strip-actions .pill-button[aria-disabled=true]{opacity:.5;pointer-events:none}
-        @media(max-width:700px){.strip-section{grid-template-columns:minmax(0,1fr);gap:16px;padding:30px 0}.strip-heading,.preset-row,.mode-row,.strip-preview,.status-note,.error-text,.strip-actions{grid-column:1;grid-row:auto}.strip-preview{width:min(100%,440px);justify-self:center}.strip-actions{justify-content:center}}
-        @media(max-width:440px){.preset-row{gap:5px}.preset{padding:9px 7px}.preset span{font-size:.62rem}.strip-actions{flex-direction:column}.strip-actions>*{width:100%;justify-content:center}}
+        @media(max-width:700px){.strip-section{grid-template-columns:minmax(0,1fr);gap:16px;padding:30px 0}.strip-heading,.preset-row,.mode-row,.layout-row,.pose-order,.strip-preview,.status-note,.error-text,.strip-actions{grid-column:1;grid-row:auto}.strip-preview{width:min(100%,440px);justify-self:center}.strip-actions{justify-content:center}}
+        @media(max-width:440px){.preset-row{gap:5px}.preset{padding:9px 7px}.preset span{font-size:.62rem}.mode-row,.layout-row{gap:6px}.layout-row>span{flex-basis:100%}.pose-order{gap:4px}.pose-order-item{gap:1px;padding-left:6px}.pose-order-item strong{font-size:.48rem}.pose-order-item button{width:40px;height:40px}.strip-actions{flex-direction:column}.strip-actions>*{width:100%;justify-content:center}}
       `}</style>
     </section>
   );

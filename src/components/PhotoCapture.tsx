@@ -27,6 +27,7 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
   } = useCamera();
   const [images, setImages] = useState<Array<Blob | null>>([null, null, null, null]);
   const [captureIndex, setCaptureIndex] = useState(0);
+  const [retaking, setRetaking] = useState(false);
   const [ratio, setRatio] = useState("4:3");
   const [showGuide, setShowGuide] = useState(true);
   const [guideOpacity, setGuideOpacity] = useState(0.38);
@@ -115,6 +116,7 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
           return;
         }
         setImages((current) => current.map((image, index) => index === captureIndex ? blob : image));
+        setRetaking(false);
         setFlash(true);
         window.setTimeout(() => setFlash(false), 350);
         const nextMissing = images.findIndex((image, index) => image === null && index !== captureIndex);
@@ -125,6 +127,7 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
 
   function retake(index: number) {
     setCaptureIndex(index);
+    setRetaking(images[index] !== null);
     setCaptureError("");
   }
 
@@ -152,7 +155,7 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
             </div>
           </div>
         )}
-        {complete && (
+        {complete && !retaking && (
           <button className="pill-button" onClick={submit} disabled={busy}>
             {busy ? "SENDING YOUR HALF…" : "SEND MY FOUR PHOTOS"}
             <ChevronRight size={16} />
@@ -235,12 +238,13 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
               <button className="outline-button" onClick={() => void switchCamera()}>FLIP</button>
             )}
           </div>
-          {!complete && (
+          {(!complete || retaking) && (
             <button className="pill-button" onClick={() => void takePhoto()} disabled={countdown !== null || busy}>
-              {active ? `CAPTURE FRAME ${captureIndex + 1}` : "ALLOW CAMERA & START"}
+              {active ? `${retaking ? "RETAKE" : "CAPTURE"} FRAME ${captureIndex + 1}` : "ALLOW CAMERA & START"}
               <Camera size={15} />
             </button>
           )}
+          {retaking && <button type="button" className="outline-button" onClick={() => setRetaking(false)}>KEEP THIS FRAME</button>}
         </div>
         {(cameraError || captureError) && <p className="error-text" role="alert">{cameraError || captureError}</p>}
         <p className="pose-copy"><span>FRAME {captureIndex + 1} / 4</span>{poses[captureIndex]}</p>

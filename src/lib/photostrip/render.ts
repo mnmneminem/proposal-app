@@ -2,6 +2,7 @@
 
 export type StripPreset = "classic" | "romantic" | "analog";
 export type StripColorMode = "monochrome" | "color";
+export type StripLayout = "portrait" | "square";
 export type StripPhoto = { id: string; poseNumber: number; participantId: string };
 export type StripPerson = { id: string; role: "creator" | "partner"; nickname: string };
 export type StripPhotoCache = Map<string, Promise<Blob>>;
@@ -26,6 +27,10 @@ const presets: Record<StripPreset, PresetSettings> = {
 export function getPhotostripFilter(preset: StripPreset, colorMode: StripColorMode) {
   const settings = presets[preset];
   return colorMode === "color" ? settings.colorFilter : settings.filter;
+}
+
+export function getStripDimensions(layout: StripLayout) {
+  return layout === "portrait" ? { width: 1320, height: 1950 } : { width: 1600, height: 1600 };
 }
 
 export function coverCrop(sourceWidth: number, sourceHeight: number, targetWidth: number, targetHeight: number) {
@@ -94,24 +99,38 @@ export async function renderPhotostrip(input: {
   date: Date;
   preset: StripPreset;
   colorMode: StripColorMode;
+  layout: StripLayout;
+  poseOrder: number[];
+  swapPositions: boolean;
   photoCache?: StripPhotoCache;
 }): Promise<Blob> {
-  const { photos, participants, message, date, preset, colorMode, photoCache } = input;
+  const { photos, participants, message, date, preset, colorMode, layout, poseOrder, swapPositions, photoCache } = input;
   if (photos.length !== 8) throw new Error("A complete memory needs all eight original photos.");
   const creator = participants.find((person) => person.role === "creator");
   const partner = participants.find((person) => person.role === "partner");
   if (!creator || !partner) throw new Error("Both participants must finish before making the strip.");
+  if (poseOrder.length !== 4 || new Set(poseOrder).size !== 4 || poseOrder.some((pose) => ![1, 2, 3, 4].includes(pose))) {
+    throw new Error("The photo strip order must contain each pose exactly once.");
+  }
   const byParticipantAndPose = new Map(photos.map((photo) => [`${photo.participantId}:${photo.poseNumber}`, photo]));
-  const ordered = Array.from({ length: 4 }, (_, index) => [
-    byParticipantAndPose.get(`${creator.id}:${index + 1}`),
-    byParticipantAndPose.get(`${partner.id}:${index + 1}`)
-  ]).flat();
-  if (ordered.some((photo) => !photo)) throw new Error("One or more matching photos are missing.");
-  const images = await Promise.all(ordered.map((photo) => loadPhoto(photo!.id, photoCache)));
+  const pairs = poseOrder.map((pose) => {
+    const creatorPhoto = byParticipantAndPose.get(`${creator.id}:${pose}`);
+    const partnerPhoto = byParticipantAndPose.get(`${partner.id}:${pose}`);
+    if (!creatorPhoto || !partnerPhoto) throw new Error("One or more matching photos are missing.");
+    return [creatorPhoto, partnerPhoto] as const;
+  });
+  const ordered = layout === "portrait"
+    ? pairs.flatMap(([creatorPhoto, partnerPhoto]) => swapPositions ? [partnerPhoto, creatorPhoto] : [creatorPhoto, partnerPhoto])
+    : [
+        ...pairs.map(([creatorPhoto, partnerPhoto]) => swapPositions ? partnerPhoto : creatorPhoto),
+        ...pairs.map(([creatorPhoto, partnerPhoto]) => swapPositions ? creatorPhoto : partnerPhoto)
+      ];
+  const images = await Promise.all(ordered.map((photo) => loadPhoto(photo.id, photoCache)));
   const settings = presets[preset];
+  const dimensions = getStripDimensions(layout);
   const canvas = document.createElement("canvas");
-  canvas.width = 1320;
-  canvas.height = 1950;
+  canvas.width = dimensions.width;
+  canvas.height = dimensions.height;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Your browser could not create the photostrip.");
   context.fillStyle = settings.paper;
@@ -123,15 +142,17 @@ export async function renderPhotostrip(input: {
   context.font = "italic 40px Georgia";
   context.fillText(`${creator.nickname}  +  ${partner.nickname}`, canvas.width / 2, 125);
 
-  const margin = 52;
+  const margin = layout === "portrait" ? 52 : 56;
   const gap = settings.gutter;
-  const photoWidth = (canvas.width - margin * 2 - gap) / 2;
-  const photoHeight = 350;
-  const rowGap = 24;
-  const firstY = 166;
+  const columns = layout === "portrait" ? 2 : 4;
+  const rows = layout === "portrait" ? 4 : 2;
+  const photoWidth = (canvas.width - margin * 2 - gap * (columns - 1)) / columns;
+  const photoHeight = layout === "portrait" ? 350 : 510;
+  const rowGap = layout === "portrait" ? 24 : 28;
+  const firstY = layout === "portrait" ? 166 : 180;
   images.forEach((image, index) => {
-    const row = Math.floor(index / 2);
-    const column = index % 2;
+    const row = Math.floor(index / columns);
+    const column = index % columns;
     const x = margin + column * (photoWidth + gap);
     const y = firstY + row * (photoHeight + rowGap);
     context.save();
@@ -160,7 +181,7 @@ export async function renderPhotostrip(input: {
     context.restore();
   });
   drawGrain(context, canvas.width, canvas.height, settings.grain);
-  const footerY = 166 + 4 * (photoHeight + rowGap) + 10;
+  const footerY = firstY + rows * (photoHeight + rowGap) + 10;
   context.fillStyle = settings.ink;
   context.textAlign = "center";
   context.font = "italic 23px Georgia";
