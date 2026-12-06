@@ -30,7 +30,7 @@ export function getPhotostripFilter(preset: StripPreset, colorMode: StripColorMo
 }
 
 export function getStripDimensions(layout: StripLayout) {
-  return layout === "portrait" ? { width: 1320, height: 1950 } : { width: 1600, height: 1600 };
+  return layout === "portrait" ? { width: 1320, height: 3500 } : { width: 1600, height: 1600 };
 }
 
 export function coverCrop(sourceWidth: number, sourceHeight: number, targetWidth: number, targetHeight: number) {
@@ -40,6 +40,18 @@ export function coverCrop(sourceWidth: number, sourceHeight: number, targetWidth
   return {
     x: (sourceWidth - width) / 2,
     y: (sourceHeight - height) / 2,
+    width,
+    height
+  };
+}
+
+export function containFit(sourceWidth: number, sourceHeight: number, targetWidth: number, targetHeight: number) {
+  const scale = Math.min(targetWidth / sourceWidth, targetHeight / sourceHeight);
+  const width = sourceWidth * scale;
+  const height = sourceHeight * scale;
+  return {
+    x: (targetWidth - width) / 2,
+    y: (targetHeight - height) / 2,
     width,
     height
   };
@@ -147,7 +159,7 @@ export async function renderPhotostrip(input: {
   const columns = layout === "portrait" ? 2 : 4;
   const rows = layout === "portrait" ? 4 : 2;
   const photoWidth = (canvas.width - margin * 2 - gap * (columns - 1)) / columns;
-  const photoHeight = layout === "portrait" ? 350 : 510;
+  const photoHeight = layout === "portrait" ? 760 : 510;
   const rowGap = layout === "portrait" ? 24 : 28;
   const firstY = layout === "portrait" ? 166 : 180;
   images.forEach((image, index) => {
@@ -158,15 +170,21 @@ export async function renderPhotostrip(input: {
     context.save();
     context.fillStyle = "#fff";
     context.fillRect(x - 5, y - 5, photoWidth + 10, photoHeight + 10);
+    context.fillStyle = settings.paper;
+    context.fillRect(x, y, photoWidth, photoHeight);
+    const fit = containFit(image.width, image.height, photoWidth, photoHeight);
+    const imageWidth = fit.width;
+    const imageHeight = fit.height;
+    const imageX = x + fit.x;
+    const imageY = y + fit.y;
     const supportsCanvasFilter = typeof context.filter === "string";
     if (supportsCanvasFilter) context.filter = getPhotostripFilter(preset, colorMode);
-    const crop = coverCrop(image.width, image.height, photoWidth, photoHeight);
-    context.drawImage(image, crop.x, crop.y, crop.width, crop.height, x, y, photoWidth, photoHeight);
+    context.drawImage(image, imageX, imageY, imageWidth, imageHeight);
     if (supportsCanvasFilter) context.filter = "none";
     else if (colorMode === "monochrome") {
-      const pixels = context.getImageData(x, y, photoWidth, photoHeight);
+      const pixels = context.getImageData(imageX, imageY, imageWidth, imageHeight);
       applyMonochromePixels(pixels.data);
-      context.putImageData(pixels, x, y);
+      context.putImageData(pixels, imageX, imageY);
     }
     if (settings.vignette) {
       const gradient = context.createRadialGradient(

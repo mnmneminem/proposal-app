@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowDown, ArrowLeftRight, ArrowUp, Download, Share2, Sparkles } from "lucide-react";
-import { renderPhotostrip, type StripColorMode, type StripLayout, type StripPhoto, type StripPhotoCache, type StripPerson, type StripPreset } from "@/lib/photostrip/render";
+import { getStripDimensions, renderPhotostrip, type StripColorMode, type StripLayout, type StripPhoto, type StripPhotoCache, type StripPerson, type StripPreset } from "@/lib/photostrip/render";
 
 type Props = {
   sessionId: string;
@@ -48,6 +48,7 @@ export function Photostrip({ sessionId, photos, participants, message, completed
   const [poseOrder, setPoseOrder] = useState([1, 2, 3, 4]);
   const [swapPositions, setSwapPositions] = useState(false);
   const [preview, setPreview] = useState("");
+  const [previewLayout, setPreviewLayout] = useState<StripLayout>("portrait");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const photoCache = useRef<StripPhotoCache>(new Map());
@@ -91,6 +92,7 @@ export function Photostrip({ sessionId, photos, participants, message, completed
         const previousPreview = previewUrl.current;
         previewUrl.current = nextPreview;
         setPreview(nextPreview);
+        setPreviewLayout(layout);
         setBusy(false);
         if (previousPreview) window.setTimeout(() => URL.revokeObjectURL(previousPreview), 1000);
         saveTimer = window.setTimeout(() => {
@@ -127,6 +129,8 @@ export function Photostrip({ sessionId, photos, participants, message, completed
       setError(reason instanceof Error ? reason.message : "The photostrip couldn't be shared.");
     }
   }
+
+  const stripDimensions = getStripDimensions(previewLayout);
 
   return (
     <section className="strip-section">
@@ -175,7 +179,7 @@ export function Photostrip({ sessionId, photos, participants, message, completed
         ))}
       </div>
       {preview && <Image className="strip-preview" src={preview} alt="Your completed Other Half photostrip"
-        width={layout === "portrait" ? 1320 : 1600} height={layout === "portrait" ? 1950 : 1600} unoptimized />}
+        width={stripDimensions.width} height={stripDimensions.height} unoptimized />}
       {busy && <p className="status-note">MAKING YOUR PHOTO STRIP…</p>}
       {error && <p className="error-text" role="alert">{error}</p>}
       <div className="strip-actions">

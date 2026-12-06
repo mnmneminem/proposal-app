@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { validatePhotoUpload } from "../src/lib/image/validate";
 import { createSessionSchema, joinSessionSchema, photoPoseSchema } from "../src/lib/validation/session";
-import { applyMonochromePixels, coverCrop, getPhotostripFilter, getStripDimensions } from "../src/lib/photostrip/render";
+import { applyMonochromePixels, containFit, coverCrop, getPhotostripFilter, getStripDimensions } from "../src/lib/photostrip/render";
 
 describe("request and image validation", () => {
   it("normalizes names and rejects invalid pose numbers and invitation shapes", () => {
@@ -37,6 +37,14 @@ describe("photostrip crop geometry", () => {
     const portrait = coverCrop(900, 1600, 500, 300);
     expect(portrait.y).toBeGreaterThan(0);
     expect(portrait.height).toBeLessThan(1600);
+  });
+
+  it("fits a landscape source fully inside a portrait frame without cropping or stretching", () => {
+    const fit = containFit(1600, 900, 600, 800);
+    expect(fit.width).toBeCloseTo(600);
+    expect(fit.height).toBeCloseTo(337.5);
+    expect(fit.y).toBeGreaterThan(0);
+    expect(fit.x).toBe(0);
   });
 
   it("keeps the monochrome presets and provides color filters without grayscale", () => {
