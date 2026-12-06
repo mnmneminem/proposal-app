@@ -202,7 +202,7 @@ export default function CreatePage() {
       )}
       <footer className="create-footer"><span>FOUR FRAMES, TWO HEARTS</span><span>PRIVATE BY DESIGN · 30 DAY RETENTION</span></footer>
       <style jsx>{`
-        .create-page{min-height:100vh;display:flex;flex-direction:column}
+        .create-page{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
         .create-header{height:76px;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;border-bottom:1px solid rgba(23,22,21,.15)}
         .create-header .wordmark{text-align:center;text-decoration:none}.create-header .eyebrow{text-align:right;font-size:.57rem}
         .back-link{display:flex;align-items:center;gap:7px;text-decoration:none;font-size:.6rem;letter-spacing:.12em}
@@ -212,7 +212,7 @@ export default function CreatePage() {
         .setup-intro>.fine-print{max-width:380px;margin:0 0 33px}
         .setup-form{max-width:410px}.form-field label span{color:#887b79;font-size:.6rem}
         .message-label{display:flex;align-items:center;justify-content:space-between;gap:12px}
-        .note-button{border:0;background:transparent;color:#8f4e52;font-size:.55rem;letter-spacing:.08em;padding:8px 0;white-space:nowrap}
+        .note-button{min-height:44px;border:0;background:transparent;color:#8f4e52;font-size:.55rem;letter-spacing:.08em;padding:8px 0;white-space:nowrap}
         .note-button:disabled{opacity:.55}.note-privacy{margin-top:-9px;font-size:.64rem}
         .privacy-note{display:flex;gap:7px;align-items:center;margin-top:16px}
         .resume-link{display:inline-flex;align-items:center;gap:7px;margin-top:18px;font-size:.62rem;letter-spacing:.1em;text-decoration:none}
@@ -234,7 +234,7 @@ export default function CreatePage() {
         .upload-progress{text-align:center;font-size:.65rem;letter-spacing:.1em;margin-top:15px}
         .create-footer{margin-top:auto;display:flex;justify-content:space-between;border-top:1px solid rgba(23,22,21,.15);padding:20px 0;font-size:.54rem;letter-spacing:.12em}
         @keyframes pulse{50%{box-shadow:0 0 0 7px rgba(158,86,90,0)}}
-        @media(max-width:600px){.create-header{height:66px}.create-header .eyebrow{font-size:.49rem}.setup-intro{margin:55px auto}.waiting{margin:60px auto}.share-link{align-items:stretch;flex-direction:column}.share-link .outline-button{justify-content:center}.create-footer{gap:8px;flex-direction:column}.creator-frames{gap:5px}}
+        @media(max-width:600px){.create-header{height:66px;grid-template-columns:1fr auto 1fr;gap:6px}.create-header .eyebrow{font-size:.49rem;white-space:nowrap}.back-link{font-size:.55rem}.setup-intro{margin:38px auto 48px}.waiting{margin:42px auto}.share-link{align-items:stretch;flex-direction:column}.share-link .outline-button{justify-content:center}.create-footer{gap:8px;flex-direction:column;padding-bottom:max(18px,env(safe-area-inset-bottom))}.creator-frames{gap:5px}}
       `}</style>
     </main>
   );

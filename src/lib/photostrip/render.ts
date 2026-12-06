@@ -4,6 +4,7 @@ export type StripPreset = "classic" | "romantic" | "analog";
 export type StripColorMode = "monochrome" | "color";
 export type StripPhoto = { id: string; poseNumber: number; participantId: string };
 export type StripPerson = { id: string; role: "creator" | "partner"; nickname: string };
+export type StripPhotoCache = Map<string, Promise<Blob>>;
 
 type PresetSettings = {
   paper: string;
@@ -39,10 +40,35 @@ export function coverCrop(sourceWidth: number, sourceHeight: number, targetWidth
   };
 }
 
-async function loadPhoto(id: string): Promise<ImageBitmap> {
+async function fetchPhotoBlob(id: string): Promise<Blob> {
   const response = await fetch(`/api/media/${id}`, { cache: "no-store", credentials: "same-origin" });
   if (!response.ok) throw new Error("A private photo could not be loaded. Refresh and try again.");
-  return createImageBitmap(await response.blob(), { imageOrientation: "from-image" });
+  return response.blob();
+}
+
+function getPhotoBlob(id: string, cache: StripPhotoCache): Promise<Blob> {
+  const cached = cache.get(id);
+  if (cached) return cached;
+  const pending = fetchPhotoBlob(id);
+  cache.set(id, pending);
+  void pending.catch(() => {
+    if (cache.get(id) === pending) cache.delete(id);
+  });
+  return pending;
+}
+
+async function loadPhoto(id: string, cache?: StripPhotoCache): Promise<ImageBitmap> {
+  const blob = cache ? await getPhotoBlob(id, cache) : await fetchPhotoBlob(id);
+  return createImageBitmap(blob, { imageOrientation: "from-image" });
+}
+
+export function applyMonochromePixels(pixels: Uint8ClampedArray) {
+  for (let index = 0; index < pixels.length; index += 4) {
+    const luminance = Math.round(pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114);
+    pixels[index] = luminance;
+    pixels[index + 1] = luminance;
+    pixels[index + 2] = luminance;
+  }
 }
 
 function drawGrain(context: CanvasRenderingContext2D, width: number, height: number, amount: number) {
@@ -68,8 +94,9 @@ export async function renderPhotostrip(input: {
   date: Date;
   preset: StripPreset;
   colorMode: StripColorMode;
+  photoCache?: StripPhotoCache;
 }): Promise<Blob> {
-  const { photos, participants, message, date, preset, colorMode } = input;
+  const { photos, participants, message, date, preset, colorMode, photoCache } = input;
   if (photos.length !== 8) throw new Error("A complete memory needs all eight original photos.");
   const creator = participants.find((person) => person.role === "creator");
   const partner = participants.find((person) => person.role === "partner");
@@ -80,7 +107,7 @@ export async function renderPhotostrip(input: {
     byParticipantAndPose.get(`${partner.id}:${index + 1}`)
   ]).flat();
   if (ordered.some((photo) => !photo)) throw new Error("One or more matching photos are missing.");
-  const images = await Promise.all(ordered.map((photo) => loadPhoto(photo!.id)));
+  const images = await Promise.all(ordered.map((photo) => loadPhoto(photo!.id, photoCache)));
   const settings = presets[preset];
   const canvas = document.createElement("canvas");
   canvas.width = 1320;
@@ -110,10 +137,16 @@ export async function renderPhotostrip(input: {
     context.save();
     context.fillStyle = "#fff";
     context.fillRect(x - 5, y - 5, photoWidth + 10, photoHeight + 10);
-    context.filter = getPhotostripFilter(preset, colorMode);
+    const supportsCanvasFilter = typeof context.filter === "string";
+    if (supportsCanvasFilter) context.filter = getPhotostripFilter(preset, colorMode);
     const crop = coverCrop(image.width, image.height, photoWidth, photoHeight);
     context.drawImage(image, crop.x, crop.y, crop.width, crop.height, x, y, photoWidth, photoHeight);
-    context.filter = "none";
+    if (supportsCanvasFilter) context.filter = "none";
+    else if (colorMode === "monochrome") {
+      const pixels = context.getImageData(x, y, photoWidth, photoHeight);
+      applyMonochromePixels(pixels.data);
+      context.putImageData(pixels, x, y);
+    }
     if (settings.vignette) {
       const gradient = context.createRadialGradient(
         x + photoWidth / 2, y + photoHeight / 2, photoHeight * 0.2,

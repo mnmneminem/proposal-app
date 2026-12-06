@@ -160,7 +160,7 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
         )}
       </div>
       <div className="capture-studio">
-        <div className="camera-stage paper-frame grain" style={{ aspectRatio: ratio }}>
+        <div className="camera-stage paper-frame grain" style={{ aspectRatio: ratio.replace(":", " / ") }}>
           <div className="camera-viewport">
             {active ? (
               <video ref={videoRef} className="camera-video" style={{ transform: facingMode === "environment" ? "none" : "scaleX(-1)" }} autoPlay playsInline muted />
@@ -255,7 +255,8 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
         </div>
       </div>
       <style jsx>{`
-        .capture-layout { display:grid; grid-template-columns:.75fr 1.25fr; gap:64px; align-items:start; }
+        .capture-layout { display:grid; grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr); gap:64px; align-items:start; }
+        .capture-layout > * { min-width:0; }
         .capture-instructions { padding-top:32px; }
         .capture-instructions h1 { font-size:clamp(2.6rem,6vw,4.7rem); line-height:.97; font-weight:400; margin:18px 0; letter-spacing:-.055em; }
         .capture-instructions .fine-print { max-width:330px; margin-bottom:28px; }
@@ -265,20 +266,21 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
         .pose-overlay { z-index:1; object-fit:cover; filter:grayscale(1); pointer-events:none; }
         .guide-badge { position:absolute; z-index:2; top:10px; left:10px; max-width:calc(100% - 20px); overflow:hidden; padding:7px 9px; background:rgba(255,250,243,.88); font-size:.5rem; letter-spacing:.1em; text-overflow:ellipsis; white-space:nowrap; }
         .guide-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 7px; }
-        .guide-controls .outline-button { display:inline-flex; min-height:36px; align-items:center; justify-content:center; gap:6px; padding:0 11px; font-size:.56rem; }
+        .guide-controls .outline-button { display:inline-flex; min-height:44px; align-items:center; justify-content:center; gap:6px; padding:0 11px; font-size:.56rem; }
         .guide-opacity { display:flex; min-width:130px; flex:1; align-items:center; gap:8px; font-size:.52rem; letter-spacing:.1em; }
         .guide-opacity input { min-width:55px; flex:1; accent-color:var(--rose); }
         .guide-hint { margin:0 0 9px; color:var(--muted); font-size:.68rem; line-height:1.4; }
         .camera-off { display:grid; gap:13px; place-items:center; color:var(--paper); font-size:.65rem; letter-spacing:.16em; }
-        .sound-toggle { position:absolute; right:14px; bottom:14px; width:36px; height:36px; border:0; border-radius:50%; background:rgba(255,250,243,.88); display:grid; place-items:center; z-index:2; }
+        .sound-toggle { position:absolute; right:14px; bottom:14px; width:44px; height:44px; border:0; border-radius:50%; background:rgba(255,250,243,.88); display:grid; place-items:center; z-index:2; }
         .countdown { position:absolute; color:white; font-family:Georgia,serif; font-size:clamp(5rem,15vw,10rem); text-shadow:0 3px 24px #000; z-index:2; }
         .flash-overlay { position:absolute; inset:0; background:#fff; z-index:3; pointer-events:none; animation:flash .38s ease-out forwards; }
         .camera-controls { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:15px 0 9px; }
         .camera-select-wrap { display:flex; align-items:center; gap:8px; }
-        .camera-select-wrap select { max-width:220px; border:1px solid rgba(23,22,21,.25); border-radius:20px; padding:9px 14px; background:transparent; font-size:.72rem; }
+        .camera-select-wrap select { min-height:44px; max-width:220px; border:1px solid rgba(23,22,21,.25); border-radius:20px; padding:9px 14px; background:transparent; font-size:.72rem; }
         .camera-select-wrap select:disabled { opacity:.45; }
         .camera-select-wrap .outline-button { min-height:36px; padding:0 12px; font-size:.62rem; }
         .pose-copy { display:flex; gap:13px; align-items:center; font-family:Georgia,serif; font-size:1.04rem; margin:22px 0 12px; }
+        .pose-copy span { flex-shrink:0; }
         .pose-copy span { font:700 .61rem Arial,sans-serif; letter-spacing:.16em; color:var(--muted); }
         .captured-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
         .captured-frame { border:0; padding:5px 5px 8px; background:rgba(255,250,243,.58); color:var(--ink); }
@@ -290,8 +292,8 @@ export function PhotoCapture({ title, partnerPhotos, referenceName = "YOUR OTHER
         .reference-frame { padding:5px; margin:0; border-width:5px; position:relative; }
         .reference-frame img { display:block; width:100%; aspect-ratio:1; object-fit:cover; filter:grayscale(1); }
         .reference-frame figcaption { position:absolute; bottom:7px; right:8px; color:white; font-size:.7rem; }
-        @media(max-width:800px){.capture-layout{grid-template-columns:1fr;gap:26px}.capture-instructions{padding-top:0}.capture-instructions h1{max-width:520px}.partner-reference{max-width:340px}}
-        @media(max-width:480px){.guide-controls{gap:6px}.guide-controls .outline-button{padding:0 8px;font-size:.5rem}.guide-opacity{flex-basis:100%}.camera-controls{align-items:flex-start;flex-direction:column}.camera-controls .pill-button{width:100%}.captured-grid{gap:6px}.captured-frame{padding:3px 3px 6px}}
+        @media(max-width:800px){.capture-layout{grid-template-columns:minmax(0,1fr);gap:18px}.capture-instructions{display:contents}.capture-instructions>.eyebrow{grid-row:1;margin:0}.capture-instructions>h1{grid-row:2;max-width:520px;margin:6px 0}.capture-instructions>.fine-print{grid-row:3;margin:0}.capture-studio{grid-row:4;width:100%}.partner-reference{grid-row:5;width:100%;max-width:500px}.capture-instructions>.pill-button{grid-row:6;justify-self:start}}
+        @media(max-width:480px){.capture-wrap{padding:25px 0 38px}.guide-controls{gap:6px}.guide-controls .outline-button{padding:0 8px;font-size:.5rem}.guide-opacity{flex-basis:100%;min-height:44px}.camera-select-wrap{width:100%;flex-wrap:wrap}.camera-select-wrap select{min-width:0;max-width:none;flex:1 1 125px}.camera-controls{align-items:stretch;flex-direction:column}.camera-controls .pill-button{width:100%}.captured-grid{gap:6px}.captured-frame{padding:3px 3px 6px}.pose-copy{align-items:flex-start;font-size:.95rem;gap:9px}}
       `}</style>
     </section>
   );

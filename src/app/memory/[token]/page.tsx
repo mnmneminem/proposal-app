@@ -211,10 +211,10 @@ export default function MemoryPage() {
       ) : null}
       <footer className="memory-footer"><span>YOUR PHOTOS ARE PRIVATE</span><span>DELETED AFTER 30 DAYS</span></footer>
       <style jsx>{`
-        .memory-page{min-height:100vh;display:flex;flex-direction:column}
+        .memory-page{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
         .memory-header{height:76px;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;border-bottom:1px solid rgba(23,22,21,.14)}
         .memory-header .eyebrow{text-align:center;font-size:.57rem}.back-link{display:flex;align-items:center;gap:7px;text-decoration:none;font-size:.62rem;letter-spacing:.1em}
-        .delete-button{justify-self:end;width:38px;height:38px;border:1px solid rgba(23,22,21,.22);border-radius:50%;display:grid;place-items:center;background:transparent}
+        .delete-button{justify-self:end;width:44px;height:44px;border:1px solid rgba(23,22,21,.22);border-radius:50%;display:grid;place-items:center;background:transparent}
         .delete-button:hover{background:rgba(255,250,243,.65)}
         .memory-intro{padding:62px 0 34px}.memory-intro h1,.empty-state h1{font-size:clamp(4rem,9vw,6.6rem);line-height:.85;letter-spacing:-.075em;font-weight:400;margin:19px 0}
         .memory-intro h1 em,.empty-state h1 em{font-weight:400;color:#8f4e52}
@@ -241,7 +241,7 @@ export default function MemoryPage() {
         .memory-footer{margin-top:auto;display:flex;justify-content:space-between;border-top:1px solid rgba(23,22,21,.14);padding:18px 0;font-size:.54rem;letter-spacing:.13em}
         @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(166,90,93,0)}}
         @media(max-width:740px){.waiting-room{grid-template-columns:1fr;gap:32px}.creator-frames{max-width:500px}.waiting-copy{max-width:500px}}
-        @media(max-width:500px){.memory-header{height:65px}.memory-header .eyebrow{font-size:.48rem}.memory-intro{padding-top:45px}.creator-frames{gap:9px}.creator-frames figure{padding:5px 5px 8px}.memory-footer{font-size:.48rem}}
+        @media(max-width:500px){.memory-header{height:65px;grid-template-columns:1fr auto 1fr;gap:6px}.memory-header .eyebrow{font-size:.48rem;white-space:nowrap}.back-link{font-size:.55rem}.memory-intro{padding-top:35px}.creator-frames{gap:9px}.creator-frames figure{padding:5px 5px 8px}.invite-line{flex-wrap:wrap}.invite-line span{flex:1 0 100%;min-width:0;padding:5px 0}.invite-line .outline-button{flex:1}.revoke-button{min-height:44px}.memory-footer{font-size:.48rem;gap:8px;flex-wrap:wrap;padding-bottom:max(18px,env(safe-area-inset-bottom))}}
       `}</style>
     </main>
   );

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Download, Share2, Sparkles } from "lucide-react";
-import { renderPhotostrip, type StripColorMode, type StripPhoto, type StripPerson, type StripPreset } from "@/lib/photostrip/render";
+import { renderPhotostrip, type StripColorMode, type StripPhoto, type StripPhotoCache, type StripPerson, type StripPreset } from "@/lib/photostrip/render";
 
 type Props = {
   sessionId: string;
@@ -19,16 +19,44 @@ const presets: Array<{ value: StripPreset; label: string; note: string }> = [
   { value: "analog", label: "Analog", note: "deep contrast, film texture" }
 ];
 
+async function saveBackup(sessionId: string, blob: Blob) {
+  const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close();
+    throw new Error("Your browser could not prepare the private backup.");
+  }
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const backup = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((result) => result ? resolve(result) : reject(new Error("The backup image could not be compressed.")), "image/jpeg", 0.84);
+  });
+  const form = new FormData();
+  form.set("photostrip", backup, "other-half.jpg");
+  const response = await fetch(`/api/sessions/${sessionId}/photostrip`, { method: "POST", body: form });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error ?? "Couldn't save the photo strip.");
+}
+
 export function Photostrip({ sessionId, photos, participants, message, completedAt }: Props) {
   const [preset, setPreset] = useState<StripPreset>("classic");
   const [colorMode, setColorMode] = useState<StripColorMode>("monochrome");
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const photoCache = useRef<StripPhotoCache>(new Map());
+  const previewUrl = useRef("");
+
+  useEffect(() => () => {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+  }, []);
 
   useEffect(() => {
     let active = true;
-    let previewUrl = "";
+    let saveTimer: number | undefined;
     async function generate() {
       setBusy(true);
       setError("");
@@ -39,27 +67,21 @@ export function Photostrip({ sessionId, photos, participants, message, completed
           message,
           date: completedAt ? new Date(completedAt) : new Date(),
           preset,
-          colorMode
+          colorMode,
+          photoCache: photoCache.current
         });
         if (!active) return;
-        previewUrl = URL.createObjectURL(blob);
-        setPreview(previewUrl);
-        const bitmap = await createImageBitmap(blob);
-        const canvas = document.createElement("canvas");
-        canvas.width = bitmap.width;
-        canvas.height = bitmap.height;
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("Your browser could not prepare the private backup.");
-        context.drawImage(bitmap, 0, 0);
-        bitmap.close();
-        const backup = await new Promise<Blob>((resolve, reject) => {
-          canvas.toBlob((result) => result ? resolve(result) : reject(new Error("The backup image could not be compressed.")), "image/jpeg", 0.84);
-        });
-        const form = new FormData();
-        form.set("photostrip", backup, "other-half.jpg");
-        const response = await fetch(`/api/sessions/${sessionId}/photostrip`, { method: "POST", body: form });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error ?? "Couldn't save the photo strip.");
+        const nextPreview = URL.createObjectURL(blob);
+        const previousPreview = previewUrl.current;
+        previewUrl.current = nextPreview;
+        setPreview(nextPreview);
+        setBusy(false);
+        if (previousPreview) window.setTimeout(() => URL.revokeObjectURL(previousPreview), 1000);
+        saveTimer = window.setTimeout(() => {
+          void saveBackup(sessionId, blob).catch((reason: unknown) => {
+            if (active) setError(reason instanceof Error ? reason.message : "The private backup couldn't be saved.");
+          });
+        }, 500);
       } catch (reason) {
         if (active) setError(reason instanceof Error ? reason.message : "The photo strip couldn't be made.");
       } finally {
@@ -69,7 +91,7 @@ export function Photostrip({ sessionId, photos, participants, message, completed
     void generate();
     return () => {
       active = false;
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (saveTimer !== undefined) window.clearTimeout(saveTimer);
     };
   }, [colorMode, completedAt, message, participants, photos, preset, sessionId]);
 
@@ -127,12 +149,12 @@ export function Photostrip({ sessionId, photos, participants, message, completed
         .strip-heading h2{font-size:clamp(3rem,6vw,4.7rem);line-height:.9;letter-spacing:-.065em;font-weight:400;margin:17px 0}
         .strip-heading h2 em{color:#8f4e52;font-weight:400}.strip-heading .fine-print{margin:0}
         .preset-row{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-        .preset{min-height:70px;text-align:left;background:rgba(255,250,243,.4);border:1px solid rgba(23,22,21,.18);border-radius:4px;padding:12px}
+        .preset{min-width:0;min-height:70px;text-align:left;background:rgba(255,250,243,.4);border:1px solid rgba(23,22,21,.18);border-radius:4px;padding:12px}
         .preset.chosen{border-color:var(--ink);background:rgba(255,250,243,.8)}
         .preset strong,.preset span{display:block}.preset strong{font:italic 1.1rem Georgia}.preset span{font-size:.63rem;color:var(--muted);margin-top:5px}
         .mode-row{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         .mode-row span{margin-right:4px;font-size:.57rem;letter-spacing:.13em;color:var(--muted)}
-        .mode-row button{min-height:34px;padding:0 12px;border:1px solid rgba(23,22,21,.2);border-radius:18px;background:transparent;font-size:.58rem;letter-spacing:.07em}
+        .mode-row button{min-height:44px;padding:0 12px;border:1px solid rgba(23,22,21,.2);border-radius:18px;background:transparent;font-size:.58rem;letter-spacing:.07em}
         .mode-row button.mode-chosen{border-color:var(--ink);background:var(--ink);color:var(--paper)}
         .strip-preview{grid-column:1;grid-row:3/5;width:min(100%,520px);border:8px solid var(--paper);box-shadow:0 12px 35px rgba(49,31,30,.14)}
         .status-note{grid-column:2;align-self:end;font-size:.62rem;letter-spacing:.13em}
@@ -140,8 +162,8 @@ export function Photostrip({ sessionId, photos, participants, message, completed
         .strip-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:10px;align-self:start}
         .strip-actions .outline-button{display:flex;gap:8px;align-items:center}
         .strip-actions .pill-button[aria-disabled=true]{opacity:.5;pointer-events:none}
-        @media(max-width:700px){.strip-section{grid-template-columns:1fr;gap:16px}.strip-heading,.preset-row,.mode-row,.strip-preview,.status-note,.error-text,.strip-actions{grid-column:1;grid-row:auto}.strip-preview{width:min(100%,440px);justify-self:center}.strip-actions{justify-content:center}}
-        @media(max-width:440px){.preset-row{gap:5px}.preset{padding:9px 7px}.preset span{font-size:.55rem}.strip-actions{flex-direction:column}.strip-actions>*{width:100%;justify-content:center}}
+        @media(max-width:700px){.strip-section{grid-template-columns:minmax(0,1fr);gap:16px;padding:30px 0}.strip-heading,.preset-row,.mode-row,.strip-preview,.status-note,.error-text,.strip-actions{grid-column:1;grid-row:auto}.strip-preview{width:min(100%,440px);justify-self:center}.strip-actions{justify-content:center}}
+        @media(max-width:440px){.preset-row{gap:5px}.preset{padding:9px 7px}.preset span{font-size:.62rem}.strip-actions{flex-direction:column}.strip-actions>*{width:100%;justify-content:center}}
       `}</style>
     </section>
   );

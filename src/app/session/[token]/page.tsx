@@ -127,7 +127,7 @@ export default function PartnerPage() {
       </section>}
       <footer className="invite-footer"><span>PRIVATE BY DESIGN</span><span>THE OTHER HALF</span></footer>
       <style jsx>{`
-        .invite-page{min-height:100vh;display:flex;flex-direction:column}
+        .invite-page{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
         .invite-header{height:76px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(23,22,21,.14)}
         .invite-header .eyebrow{font-size:.58rem}.join-card{width:min(480px,100%);margin:65px auto 80px}
         .heart-mark{width:48px;height:48px;border:1px solid rgba(23,22,21,.22);border-radius:50%;display:grid;place-items:center;color:#8f4e52;margin-bottom:26px}
@@ -142,7 +142,7 @@ export default function PartnerPage() {
         .loading{margin:100px auto;font-size:2rem}
         .upload-progress{text-align:center;font-size:.65rem;letter-spacing:.1em;margin-top:15px}
         .invite-footer{margin-top:auto;display:flex;justify-content:space-between;padding:18px 0;border-top:1px solid rgba(23,22,21,.14);font-size:.55rem;letter-spacing:.13em}
-        @media(max-width:600px){.invite-header{height:65px}.join-card{margin:55px auto}.partner-booth{padding-top:32px}.invite-footer{font-size:.5rem}}
+        @media(max-width:600px){.invite-header{height:65px}.join-card{margin:40px auto}.partner-booth{padding-top:22px}.partner-heading{margin-bottom:24px}.invite-footer{font-size:.5rem;padding-bottom:max(18px,env(safe-area-inset-bottom))}}
       `}</style>
     </main>
   );

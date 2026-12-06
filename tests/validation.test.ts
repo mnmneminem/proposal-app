@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { validatePhotoUpload } from "../src/lib/image/validate";
 import { createSessionSchema, joinSessionSchema, photoPoseSchema } from "../src/lib/validation/session";
-import { coverCrop, getPhotostripFilter } from "../src/lib/photostrip/render";
+import { applyMonochromePixels, coverCrop, getPhotostripFilter } from "../src/lib/photostrip/render";
 
 describe("request and image validation", () => {
   it("normalizes names and rejects invalid pose numbers and invitation shapes", () => {
@@ -44,5 +44,11 @@ describe("photostrip crop geometry", () => {
       expect(getPhotostripFilter(preset, "monochrome")).toContain("grayscale(1)");
       expect(getPhotostripFilter(preset, "color")).not.toContain("grayscale");
     }
+  });
+
+  it("can render monochrome photos when canvas filters are unavailable", () => {
+    const pixels = new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 128]);
+    applyMonochromePixels(pixels);
+    expect([...pixels]).toEqual([76, 76, 76, 255, 150, 150, 150, 128]);
   });
 });
