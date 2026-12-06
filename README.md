@@ -1,2 +1,0 @@
-# proposal-app
-personal app 
