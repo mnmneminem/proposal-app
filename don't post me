@@ -1,0 +1,276 @@
+OTHER HALF — COMPLETE APPLICATION ARCHITECTURE FOR CODEX CLI
+=============================================================
+
+GOAL
+Build Other Half from an EMPTY directory. It is a collaborative long-distance relationship photobooth. One person creates a session, takes four webcam photos, shares a private link, and their partner opens it on another device to recreate the same four poses. The app combines the eight real photos into a downloadable vintage photobooth strip.
+
+Do not build a static mockup. Implement the complete working application.
+
+PRODUCT EXPERIENCE
+1. Landing page: “YOUR HALF IS READY.” Explain the concept and provide “CREATE YOUR PHOTOBOOTH”.
+2. Creator setup: nickname, optional message, camera permission, camera selection and preview.
+3. Creator capture: four guided poses, three-second countdown, flash animation, retake individual frames, preview and submit.
+4. Share room: create a private session, show four creator photos, provide copy/share link and waiting status.
+5. Partner flow: open invitation link on another device, see creator's photos, enter nickname, grant camera permission, recreate four poses and submit four photos.
+6. Completion: generate a combined strip containing both participants' matching photos, show the result to both people, allow download/share and optionally create another session.
+7. Memory page: revisit the completed result through authorized access.
+
+POSES
+1. Give your best smile.
+2. Look at your other half.
+3. Blow a kiss.
+4. Show them how much you miss them.
+
+VISUAL DIRECTION
+Match the supplied reference screenshot's visual language:
+- Soft blush-pink background (#F3DAD8 or similar).
+- Bold black editorial typography.
+- Minimal, romantic, nostalgic aesthetic.
+- Small star motif and restrained heart details.
+- Vintage black-and-white photography.
+- Off-white photo borders, subtle shadows and film grain.
+- Elegant spacing, restrained rounded buttons and smooth micro-animations.
+- Responsive desktop, tablet and mobile layouts.
+Avoid generic SaaS dashboards, excessive cards, loud gradients and unnecessary navigation.
+
+RECOMMENDED STACK
+- Next.js App Router, React and TypeScript.
+- Tailwind CSS.
+- Framer Motion.
+- Lucide React.
+- Neon PostgreSQL.
+- Drizzle ORM.
+- Zod validation.
+- Cloudflare R2 private object storage (S3-compatible).
+- Browser MediaDevices API for webcam.
+- HTML Canvas for photostrip generation.
+- Vercel hosting and GitHub source control.
+Use current mutually compatible stable package versions. If a better supported implementation choice is needed, explain it in README.
+
+ARCHITECTURE
+Create a maintainable structure similar to:
+
+other-half/
+  public/
+    images/
+    icons/
+    fonts/
+    sounds/
+  src/
+    app/
+      layout.tsx
+      page.tsx
+      globals.css
+      create/page.tsx
+      session/[token]/page.tsx
+      memory/[token]/page.tsx
+      api/
+        sessions/route.ts
+        sessions/[sessionId]/route.ts
+        sessions/[sessionId]/status/route.ts
+        sessions/[sessionId]/photos/route.ts
+        sessions/[sessionId]/complete/route.ts
+        sessions/[sessionId]/photostrip/route.ts
+        media/[photoId]/route.ts
+    components/
+      layout/
+      landing/
+      camera/
+      photobooth/
+      sharing/
+      photostrip/
+      memory/
+      ui/
+    hooks/
+      useCamera.ts
+      useCountdown.ts
+      useSession.ts
+      usePhotoCapture.ts
+      useMediaDevices.ts
+    lib/
+      db/
+      storage/
+      auth/
+      validation/
+      camera/
+      image/
+      photostrip/
+      utils/
+    server/
+      sessions/
+      participants/
+      photos/
+      permissions/
+    types/
+      session.ts
+      photo.ts
+      participant.ts
+  drizzle/
+  tests/
+  .env.example
+  .gitignore
+  drizzle.config.ts
+  next.config.ts
+  package.json
+  tsconfig.json
+  README.md
+
+Adjust exact paths if justified, but keep UI, server logic, database, storage and image processing separated.
+
+DATABASE
+Use PostgreSQL and Drizzle migrations. Suggested entities:
+
+sessions:
+- id UUID primary key
+- creator_name
+- partner_name nullable until partner joins
+- status
+- invite_token_hash
+- owner_token_hash
+- message nullable
+- created_at
+- expires_at
+- completed_at nullable
+
+participants:
+- id UUID primary key
+- session_id foreign key
+- role: creator or partner
+- nickname
+- completed_at nullable
+
+photos:
+- id UUID primary key
+- session_id foreign key
+- participant_id foreign key
+- pose_number integer 1–4
+- storage_key
+- mime_type
+- width
+- height
+- created_at
+
+photostrips:
+- id UUID primary key
+- session_id foreign key
+- storage_key
+- format
+- created_at
+
+Add foreign keys, indexes, unique constraints and database checks. A participant must have exactly four accepted photos to complete. A session must have exactly two participants. Use transactions for completion and enforce constraints server-side.
+
+SESSION LIFECYCLE
+Use an explicit backend state machine, not unrelated frontend booleans:
+CREATED -> CREATOR_COMPLETED -> WAITING_FOR_PARTNER -> PARTNER_IN_PROGRESS -> PARTNER_COMPLETED -> COMPLETED.
+Also support EXPIRED and CANCELLED.
+Validate every transition server-side. Once completed, reject further photo changes. Retakes are permitted only before that participant submits/completes.
+
+CAMERA ENGINE
+- Use getUserMedia and enumerateDevices.
+- Support front/rear camera switching on mobile and webcam selection on desktop.
+- Handle permission denied, no camera, device busy and camera disconnect.
+- Stop all media tracks when leaving camera screens.
+- Show a live preview and configurable crop/aspect ratio.
+- Three-second countdown, shutter flash, optional muteable sound.
+- Capture four actual images, show previews, allow per-frame retake.
+- Preserve original images; use CSS only for preview effects.
+- Upload with progress and clear retry behavior.
+- Do not use sample photos as real session data.
+
+PRIVATE STORAGE
+Use Cloudflare R2 with a private bucket. Never expose bucket credentials to the browser. Upload through a server-authorized flow (or securely scoped presigned uploads with strict key and content constraints). Store object keys, not public URLs, in the database. Retrieve photos through an authorization-checked server route or short-lived signed URLs. Validate file size, MIME type and actual image decoding. Prevent one participant from overwriting the other's images. Support deletion and orphan cleanup.
+
+AUTHORIZATION
+- Generate invitation tokens using cryptographically secure randomness.
+- Store only token hashes in the database.
+- Creator gets a separate owner access token stored in a Secure, HttpOnly, SameSite cookie.
+- Invitation link is a bearer secret; make partner enrollment single-use and bind the resulting partner session securely.
+- Never treat UUIDs or session IDs as authorization.
+- Creator and partner can access the shared session but cannot overwrite each other's submitted photos.
+- Support invitation revocation.
+- Do not expose private photographs or session data through public listings.
+
+REAL-TIME PROGRESS
+For the first version, use polling every 3–5 seconds on the waiting/progress screen. Stop polling when completed, expired or the page is inactive. Show partner joined and photo progress. Ensure refresh/reconnect works. Design the status service so realtime transport can be added later.
+
+PHOTOSTRIP GENERATOR
+Use HTML Canvas to generate a high-resolution composition:
+- Four horizontal rows.
+- Two photos per row: creator on the left, partner on the right.
+- Equal dimensions and consistent cropping.
+- Off-white outer border and gutters.
+- Black-and-white treatment, subtle grain and optional vignette.
+- Participant nicknames, date and optional short message.
+- No stretched images; handle image orientation.
+- Wait for all source images to load before rendering.
+- Export high-resolution PNG and optional JPEG.
+- Provide Classic, Romantic and Analog presets with genuinely different render settings.
+- Download on desktop and mobile.
+- Final strip must use the actual eight uploaded photos.
+
+API
+Implement validated, authorized endpoints such as:
+POST /api/sessions — create session
+GET /api/sessions/[sessionId] — retrieve authorized session
+GET /api/sessions/[sessionId]/status — retrieve progress
+POST /api/sessions/[sessionId]/photos — upload/register a photo
+POST /api/sessions/[sessionId]/complete — submit participant's four photos
+POST /api/sessions/[sessionId]/photostrip — save generated strip
+GET /api/media/[photoId] — retrieve authorized photo
+DELETE /api/sessions/[sessionId] — cancel/delete with authorization
+
+Use Zod for request validation, consistent JSON error responses, safe queries, transactions, rate limits and authorization checks. Adapt routes to the chosen secure upload design.
+
+SECURITY, PRIVACY AND RETENTION
+- No public photo gallery or session directory.
+- No public bucket access for original photos.
+- No private credentials in client bundles.
+- Rate-limit session creation, invitation attempts and uploads.
+- Enforce upload size/dimension limits and verify actual image content.
+- Protect against replay, duplicate submissions and cross-participant overwrites.
+- Expire sessions and clean up database records and storage objects.
+- Provide a user-initiated delete-session action.
+- Default retention target: 30 days, clearly disclose it and implement scheduled cleanup.
+- Do not add analytics that collect photos or sensitive personal data by default.
+
+ENVIRONMENT
+Create .env.example with:
+DATABASE_URL=
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET_NAME=
+APP_URL=
+SESSION_TOKEN_SECRET=
+
+Never hardcode credentials or commit .env. Do not claim external services are connected until credentials are configured. Document setup for Neon, Cloudflare R2, Vercel and GitHub.
+
+TESTING
+Add tests for:
+- Session creation and token handling.
+- Valid and invalid state transitions.
+- Creator photo upload and retake.
+- Partner enrollment and photo upload.
+- Cross-participant authorization.
+- Completed-session immutability.
+- Private media access.
+- Expiration and deletion.
+- Photostrip generation.
+- API validation and rate limits.
+
+Also manually verify the end-to-end creator -> share link -> partner on another device -> completed strip flow. Run TypeScript checks, lint and production build. Do not claim a test passed unless it was actually run.
+
+DEVELOPMENT INSTRUCTIONS
+1. Inspect the current directory. It may be empty.
+2. Initialize the project and install dependencies.
+3. Create all required files yourself; do not ask me to create files manually.
+4. Implement in phases: foundation, design system, pages, camera, database, storage, session/partner flow, photostrip, security, tests, deployment.
+5. Keep a checklist and update it as work progresses.
+6. Do not stop after the landing page.
+7. Do not leave placeholder buttons, fake interactions or TODOs for core functionality.
+8. If credentials are unavailable, finish the integration code and provide exact configuration steps; test what can be tested locally.
+9. Keep code modular, typed, documented and production-oriented.
+10. Finish with a clear summary of completed work, test results, required environment variables and exact GitHub/Vercel deployment instructions.
+
+FINAL PRODUCT
+Other Half should feel like a small, lovingly designed internet experience: a person takes four photos, sends a link across the world, and receives a matching photobooth memory from someone they love.
